@@ -19,7 +19,7 @@
 
 ### 1.2 核心特性
 
-- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable 等主流搜索引擎支持
+- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline 等主流搜索引擎支持
 - **领域过滤**：支持白名单（allowedDomains）和黑名单（blockedDomains）域名过滤
 - **结果格式化**：自动将搜索结果转换为 Markdown 格式，便于 LLM 理解
 - **Builder 模式**：提供流畅的 API 构建方式
@@ -78,6 +78,7 @@ graph TB
     C --> N[OutcrawlSearchProvider]
     C --> O[SpecStreamSearchProvider]
     C --> P[KeenableSearchProvider]
+    C --> Q[TaplineSearchProvider]
     C --> I[Custom Provider]
 
     B --> J[SearchRequest]
@@ -358,7 +359,21 @@ System.out.println(results);
 
 一个 `allowedDomains` 会作为 `site` 参数发送；多个会作为查询中的 `site:` 运算符。`blockedDomains` 会作为 `exclude_domains` 发送。
 
-#### 示例 7：与 ChatModel 集成
+#### 示例 7：使用 Tapline Search
+
+```java
+import com.agentsflex.websearch.WebSearchTool;
+import com.agentsflex.websearch.tapline.TaplineSearchProvider;
+
+// 返回 Brave Search 结果（需要 API Key）
+TaplineSearchProvider provider = new TaplineSearchProvider(System.getenv("TAPLINE_API_KEY"));
+
+WebSearchTool searchTool = new WebSearchTool(provider);
+String results = searchTool.webSearch("Java 17 new features", null, null);
+System.out.println(results);
+```
+
+#### 示例 8：与 ChatModel 集成
 
 ```java
 WebSearchTool searchTool = new WebSearchTool(
@@ -389,6 +404,7 @@ export SERPLY_API_KEY="your-serply-api-key"
 export OUTCRAWL_API_KEY="your-outcrawl-api-key"
 export SPECSTREAM_API_KEY="your-specstream-api-key"
 export KEENABLE_API_KEY="your-keenable-api-key"   # 可选，不设置则使用免费额度
+export TAPLINE_API_KEY="your-tapline-api-key"
 ```
 
 
@@ -573,6 +589,7 @@ String results = tool.webSearch("Kubernetes deployment guide", null, null);
 | Outcrawl | `outcrawl/OutcrawlSearchProvider.java` | https://outcrawl.ai |
 | SpecStream | `specstream/SpecStreamSearchProvider.java` | https://specstream.ai/docs/search-api |
 | Keenable | `keenable/KeenableSearchProvider.java` | https://docs.keenable.ai/api-reference/search |
+| Tapline | `tapline/TaplineSearchProvider.java` | https://tapline.sh |
 
 
 
