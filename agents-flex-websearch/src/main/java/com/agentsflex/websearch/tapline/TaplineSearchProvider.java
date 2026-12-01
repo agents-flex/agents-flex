@@ -99,6 +99,7 @@ public class TaplineSearchProvider implements SearchProvider {
             .url(url)
             .addHeader("Accept", "application/json")
             .addHeader("X-API-Key", apiKey)
+            .addHeader("User-Agent", "agents-flex")
             .get()
             .build();
 

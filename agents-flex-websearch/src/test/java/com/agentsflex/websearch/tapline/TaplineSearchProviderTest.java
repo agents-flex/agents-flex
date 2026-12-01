@@ -45,6 +45,7 @@ public class TaplineSearchProviderTest {
         assertEquals("https://api.tapline.sh/v1/brave-search/search?query=agents%20flex",
             interceptor.request.url().toString());
         assertEquals("tapline-test", interceptor.request.header("X-API-Key"));
+        assertEquals("agents-flex", interceptor.request.header("User-Agent"));
     }
 
     @Test
