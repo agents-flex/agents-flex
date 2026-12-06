@@ -140,6 +140,19 @@ public class PgvectorVectorStore extends DocumentStore {
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = resolveCollectionName(options);
+        String table = quoteIdentifier(collectionName);
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE IF EXISTS " + table);
+            return StoreResult.success();
+        } catch (Exception e) {
+            return StoreResult.fail("删除 Pgvector 集合失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
     public List<Document> doSearch(SearchWrapper wrapper, StoreOptions options) {
         if (wrapper == null || wrapper.getVector() == null || wrapper.getVector().length == 0) {
             return Collections.emptyList();

@@ -211,6 +211,43 @@ public class RedisVectorStore extends DocumentStore {
         return StoreResult.success();
     }
 
+    /**
+     * 删除整个集合：先删除搜索索引，再删除该索引下的 JSON 文档。
+     *
+     * <p>使用 {@code FT.DROPINDEX ... DD}，{@code DD} 会把索引下的文档键一并删除，
+     * 避免只删索引后遗留无人引用的 JSON 数据。</p>
+     */
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String indexName = createIndexName(options);
+        if (StringUtil.noText(indexName)) {
+            throw new IllegalStateException("IndexName is null or blank. please config the \"defaultCollectionName\" or delete with designative collectionName.");
+        }
+        try {
+            jedis.ftDropIndexDD(indexName);
+            evictCollectionCache(indexName);
+            logger.info("Redis index '{}' dropped successfully", indexName);
+            return StoreResult.success();
+        } catch (JedisDataException e) {
+            // 索引本就不存在时，视为删除成功
+            if (isIndexNotFound(e)) {
+                evictCollectionCache(indexName);
+                return new StoreResult(true, "index not found");
+            }
+            logger.error("Failed to drop Redis index: {}", indexName, e);
+            return StoreResult.fail("删除 Redis 索引失败: " + e.getMessage(), e);
+        } catch (Exception e) {
+            logger.error("Failed to drop Redis index: {}", indexName, e);
+            return StoreResult.fail("删除 Redis 索引失败: " + e.getMessage(), e);
+        }
+    }
+
+    /** 集合删除后同步清理进程内缓存，避免后续写入误判索引仍然存在。 */
+    private void evictCollectionCache(String indexName) {
+        redisIndexesCache.remove(indexName);
+        metadataFieldsCache.remove(indexName);
+    }
+
 
     @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
@@ -346,6 +383,15 @@ public class RedisVectorStore extends DocumentStore {
     protected boolean isIndexAlreadyExists(JedisDataException e) {
         String message = e.getMessage();
         return message != null && message.toLowerCase(Locale.ROOT).contains("index already exists");
+    }
+
+    protected boolean isIndexNotFound(JedisDataException e) {
+        String message = e.getMessage();
+        if (message == null) {
+            return false;
+        }
+        String lowerCaseMessage = message.toLowerCase(Locale.ROOT);
+        return lowerCaseMessage.contains("unknown index name") || lowerCaseMessage.contains("no such index");
     }
 
     protected void validateIndexSchema(String indexName, Map<String, Object> indexInfo) {

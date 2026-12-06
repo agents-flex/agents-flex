@@ -107,6 +107,23 @@ public abstract class DocumentStore extends VectorStore<Document> {
         return doDelete(ids, options);
     }
 
+    /**
+     * 删除整个集合（drop collection / table）。
+     *
+     * <p>默认实现返回"不支持"，具体存储可按需覆盖 {@link #doDeleteCollection(StoreOptions)}。</p>
+     */
+    public StoreResult deleteCollection(StoreOptions options) {
+        if (options == null) {
+            options = StoreOptions.DEFAULT;
+        }
+        return doDeleteCollection(options);
+    }
+
+    /** 删除整个集合的具体实现；默认返回不支持。 */
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        return StoreResult.fail("当前向量存储不支持删除集合");
+    }
+
     /** 更新前为尚未携带向量的文档补充向量。 */
     @Override
     public StoreResult update(List<Document> documents, StoreOptions options) {

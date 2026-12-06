@@ -202,6 +202,26 @@ public class OpenSearchVectorStore extends DocumentStore implements AutoCloseabl
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String indexName = resolveIndexName(options);
+        if (StringUtil.noText(indexName)) {
+            return StoreResult.fail("删除 OpenSearch 集合失败: 索引名不能为空");
+        }
+        try {
+            // 索引本就不存在时，视为删除成功
+            if (!client.indices().exists(c -> c.index(indexName)).value()) {
+                return new StoreResult(true, "index not found");
+            }
+            client.indices().delete(c -> c.index(indexName));
+            log.info("[OpenSearch] Index {} dropped successfully", indexName);
+            return StoreResult.success();
+        } catch (IOException | RuntimeException e) {
+            log.error("[I/O OpenSearch Exception]", e);
+            return StoreResult.fail("删除 OpenSearch 集合失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         if (documents == null || documents.isEmpty()) {
             return StoreResult.success();

@@ -35,6 +35,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -118,6 +119,33 @@ public class AliyunVectorStore extends DocumentStore implements AutoCloseable {
         } catch (Exception exception) {
             return StoreResult.fail("DashVector delete failed: " + exception.getMessage(), exception);
         }
+    }
+
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = collectionName(options);
+        try {
+            Response<Void> response = client.deleteCollection(collectionName);
+            if (Boolean.TRUE.equals(response == null ? null : response.isSuccess())) {
+                return StoreResult.success();
+            }
+            // Collection 本就不存在时，视为删除成功
+            if (isCollectionNotFound(response)) {
+                return new StoreResult(true, "collection not found");
+            }
+            return StoreResult.fail(responseMessage("deleteCollection", response));
+        } catch (Exception exception) {
+            return StoreResult.fail(
+                "DashVector deleteCollection failed: " + exception.getMessage(), exception);
+        }
+    }
+
+    private boolean isCollectionNotFound(Response<?> response) {
+        if (response == null || response.getMessage() == null) {
+            return false;
+        }
+        String lowerCaseMessage = response.getMessage().toLowerCase(Locale.ROOT);
+        return lowerCaseMessage.contains("not exist") || lowerCaseMessage.contains("not found");
     }
 
     @Override

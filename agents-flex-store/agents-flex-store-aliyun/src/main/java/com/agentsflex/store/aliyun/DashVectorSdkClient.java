@@ -66,6 +66,16 @@ final class DashVectorSdkClient implements AliyunVectorClient {
     }
 
     @Override
+    public Response<Void> deleteCollection(String collectionName) {
+        if (collectionName == null || collectionName.trim().isEmpty()) {
+            throw new IllegalArgumentException("DashVector collection name must not be blank.");
+        }
+        // 先失效本地缓存，避免后续操作命中已被删除的 Collection 句柄
+        collections.remove(collectionName);
+        return client.delete(collectionName);
+    }
+
+    @Override
     public QueryResult query(String collectionName, QueryDocRequest request) {
         DashVectorCollection collection = collection(collectionName);
         return new QueryResult(collection.query(request), collection.getCollectionMeta().getMetric());

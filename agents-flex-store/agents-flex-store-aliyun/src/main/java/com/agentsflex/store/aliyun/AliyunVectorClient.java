@@ -29,6 +29,9 @@ interface AliyunVectorClient extends AutoCloseable {
 
     Response<List<DocOpResult>> delete(String collectionName, DeleteDocRequest request);
 
+    /** 删除整个 Collection（含其下所有 Doc）。 */
+    Response<Void> deleteCollection(String collectionName);
+
     QueryResult query(String collectionName, QueryDocRequest request);
 
     @Override

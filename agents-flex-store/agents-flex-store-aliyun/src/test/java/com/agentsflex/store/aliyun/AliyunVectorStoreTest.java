@@ -331,6 +331,13 @@ public class AliyunVectorStoreTest {
         }
 
         @Override
+        public Response<Void> deleteCollection(String collectionName) {
+            this.collectionName = collectionName;
+            this.collectionNames.add(collectionName);
+            return Response.create(0, "Success", "request-ok", null);
+        }
+
+        @Override
         public QueryResult query(String collectionName, QueryDocRequest request) {
             this.collectionName = collectionName;
             this.collectionNames.add(collectionName);

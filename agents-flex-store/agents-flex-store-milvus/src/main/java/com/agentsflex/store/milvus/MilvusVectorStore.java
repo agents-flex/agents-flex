@@ -32,6 +32,7 @@ import io.milvus.v2.common.DataType;
 import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
 import io.milvus.v2.service.collection.request.DescribeCollectionReq;
+import io.milvus.v2.service.collection.request.DropCollectionReq;
 import io.milvus.v2.service.collection.request.GetLoadStateReq;
 import io.milvus.v2.service.collection.request.LoadCollectionReq;
 import io.milvus.v2.service.index.request.CreateIndexReq;
@@ -1078,6 +1079,30 @@ public class MilvusVectorStore extends DocumentStore {
         } catch (Exception e) {
             logger.error("Failed to delete documents from Milvus", e);
             return StoreResult.fail("Delete failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = options.getCollectionNameOrDefault(this.defaultCollectionName);
+        MilvusClientV2 milvusClient = getClient();
+        try {
+            milvusClient.dropCollection(DropCollectionReq.builder()
+                .collectionName(collectionName)
+                .build());
+            collectionCache.remove(collectionName);
+            logger.info("Collection '{}' dropped successfully", collectionName);
+            return StoreResult.success();
+        } catch (Exception e) {
+            String errorMsg = e.getMessage();
+            // 集合本就不存在时，视为删除成功
+            if (errorMsg != null && (errorMsg.contains("collection not found")
+                || errorMsg.contains("can't find collection"))) {
+                collectionCache.remove(collectionName);
+                return new StoreResult(true, "collection not found");
+            }
+            logger.error("Failed to drop Milvus collection: {}", collectionName, e);
+            return StoreResult.fail("删除 Milvus 集合失败: " + e.getMessage(), e);
         }
     }
 
