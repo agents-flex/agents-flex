@@ -174,6 +174,30 @@ public class MongoDBAtlasVectorStoreIntegrationTest {
         }
     }
 
+    @Test
+    public void shouldDeleteWholeCollection() {
+        StoreOptions options = StoreOptions.ofCollectionName(firstCollection);
+        assertTrue(store.doStore(Collections.singletonList(
+            document("doc-1", "content", "AI", "ready", 10, new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue("collection should exist before drop", collectionExists(firstCollection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.getMessage(), result.isSuccess());
+        assertFalse("collection should be dropped", collectionExists(firstCollection));
+
+        // 幂等：集合已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    private boolean collectionExists(String collectionName) {
+        for (String existing : cleanupClient.getDatabase(databaseName).listCollectionNames()) {
+            if (collectionName.equals(existing)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private SearchWrapper vectorSearch() {
         SearchWrapper wrapper = new SearchWrapper().maxResults(10);
         wrapper.setVector(new float[]{1, 0, 0});

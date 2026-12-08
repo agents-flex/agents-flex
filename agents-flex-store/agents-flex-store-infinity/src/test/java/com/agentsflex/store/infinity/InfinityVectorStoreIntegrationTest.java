@@ -196,6 +196,34 @@ public class InfinityVectorStoreIntegrationTest {
         }
     }
 
+    @Test
+    public void shouldDropWholeCollectionTable() {
+        StoreOptions options = StoreOptions.ofCollectionName(firstCollection);
+        assertTrue(store.doStore(Collections.singletonList(
+            document("doc-1", "content", "AI", "ready", 10, new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue("table should exist before drop", tableNames().contains(firstCollection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.toString(), result.isSuccess());
+        assertFalse("table should be dropped", tableNames().contains(firstCollection));
+
+        // 幂等：表已不存在时仍返回成功（drop_option=ignore_if_not_exists）
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    private List<String> tableNames() {
+        JSONObject response = JSON.parseObject(AgentsFlexHttpClient.getDefault()
+            .get(serverUrl + "/databases/" + database + "/tables"));
+        List<String> names = new java.util.ArrayList<>();
+        Object array = response.get("table_names");
+        if (array instanceof List) {
+            for (Object name : (List<?>) array) {
+                names.add(String.valueOf(name));
+            }
+        }
+        return names;
+    }
+
     private InfinityVectorStoreConfig baseConfig(String collection) {
         InfinityVectorStoreConfig config = new InfinityVectorStoreConfig();
         config.setServerUrl(serverUrl);

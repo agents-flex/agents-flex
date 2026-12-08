@@ -119,6 +119,24 @@ public class CassandraVectorStore extends DocumentStore implements AutoCloseable
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collection = null;
+        try {
+            collection = resolveCollection(options);
+            Object lock = schemaLocks.computeIfAbsent(collection, key -> new Object());
+            synchronized (lock) {
+                executeSchema("DROP TABLE IF EXISTS " + table(collection));
+                initializedCollections.remove(collection);
+                schemaLocks.remove(collection);
+            }
+            return StoreResult.success();
+        } catch (Exception exception) {
+            return StoreResult.fail("Cassandra delete collection failed: " + collection
+                + ", " + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         // Cassandra 的 INSERT 本身就是原子 upsert。这里写入所有已知 metadata 列，缺失值绑定
         // 为 null，从而保证 update/store 都是整份文档覆盖，而不是残留上一次的 metadata。

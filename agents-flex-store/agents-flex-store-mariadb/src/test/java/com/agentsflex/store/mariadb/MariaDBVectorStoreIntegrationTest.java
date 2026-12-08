@@ -162,6 +162,34 @@ public class MariaDBVectorStoreIntegrationTest {
         assertTrue(store.search(filterOnly, options).isEmpty());
     }
 
+    @Test
+    public void shouldDropWholeCollectionTable() throws SQLException {
+        StoreOptions options = StoreOptions.ofCollectionName(firstCollection);
+        assertTrue(store.store(Collections.singletonList(
+            document("doc-1", "content", "AI", "published", 10, new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue("table should exist before drop", tableExists(firstCollection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.toString(), result.isSuccess());
+        assertFalse("table should be dropped", tableExists(firstCollection));
+
+        // 幂等：表已不存在时仍返回成功（DROP TABLE IF EXISTS）
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    private boolean tableExists(String table) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM information_schema.tables"
+            + " WHERE table_schema = DATABASE() AND table_name = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, table);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1) > 0;
+            }
+        }
+    }
+
     private boolean indexExists(String table, String index) throws SQLException {
         String sql = "SELECT COUNT(*) FROM information_schema.statistics"
             + " WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?";

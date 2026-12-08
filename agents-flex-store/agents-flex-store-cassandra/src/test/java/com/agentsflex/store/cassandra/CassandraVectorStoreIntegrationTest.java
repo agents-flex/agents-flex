@@ -169,6 +169,30 @@ public class CassandraVectorStoreIntegrationTest {
         }
     }
 
+    @Test
+    public void shouldDropWholeCollectionTable() {
+        String collection = "docs_drop";
+        StoreOptions options = StoreOptions.ofCollectionName(collection);
+        assertTrue(store.doStore(Collections.singletonList(
+            document("doc-1", "content", "AI", "ready", 10, new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue("table should exist before drop", tableExists(collection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.toString(), result.isSuccess());
+        assertFalse("table should be dropped", tableExists(collection));
+
+        // 幂等：表已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
+        assertFalse(tableExists(collection));
+    }
+
+    private boolean tableExists(String table) {
+        try (CqlSession check = session()) {
+            return check.execute("SELECT table_name FROM system_schema.tables"
+                + " WHERE keyspace_name = '" + keyspace + "' AND table_name = '" + table + "'").one() != null;
+        }
+    }
+
     private CassandraVectorStoreConfig config(String collection, CassandraSimilarity similarity) {
         CassandraVectorStoreConfig config = new CassandraVectorStoreConfig();
         config.setContactPoint(contactPoint);

@@ -199,6 +199,23 @@ public class WeaviateVectorStoreIntegrationTest {
             .withClassName(secondCollection).run().getResult().getVectorIndexConfig().getDistance());
     }
 
+    @Test
+    public void shouldDeleteWholeCollection() {
+        StoreOptions options = StoreOptions.ofCollectionName(firstCollection);
+        assertTrue(store.doStore(Collections.singletonList(
+            document("doc-1", "content", "AI", "ready", 10, new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue(Boolean.TRUE.equals(
+            cleanupClient.schema().exists().withClassName(firstCollection).run().getResult()));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.getMessage(), result.isSuccess());
+        assertFalse("class should be removed from schema", Boolean.TRUE.equals(
+            cleanupClient.schema().exists().withClassName(firstCollection).run().getResult()));
+
+        // 幂等：class 已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
     private SearchWrapper vectorSearch() {
         SearchWrapper wrapper = new SearchWrapper().maxResults(10);
         wrapper.setVector(new float[]{1, 0, 0});

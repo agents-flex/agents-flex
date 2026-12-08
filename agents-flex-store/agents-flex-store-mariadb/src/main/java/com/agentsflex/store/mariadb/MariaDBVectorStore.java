@@ -177,6 +177,22 @@ public class MariaDBVectorStore extends DocumentStore {
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = null;
+        try {
+            collectionName = resolveCollectionName(options);
+            try (Connection connection = dataSource.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.executeUpdate("DROP TABLE IF EXISTS " + quoteIdentifier(collectionName));
+            }
+            return StoreResult.success();
+        } catch (SQLException exception) {
+            return StoreResult.fail("MariaDB delete collection failed: " + collectionName
+                + ", " + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         if (documents == null || documents.isEmpty()) {
             return StoreResult.success();

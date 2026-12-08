@@ -348,6 +348,54 @@ public class ChromaVectorStore extends DocumentStore {
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = getCollectionName(options);
+        try {
+            try {
+                getCollectionId(collectionName);
+            } catch (CollectionNotFoundException e) {
+                // 集合本就不存在，视为已删除
+                return StoreResult.success();
+            }
+
+            // Chroma 1.x 的 delete 路径参数是 collectionName，0.5.x 则是 collectionId，
+            // 这里用名称优先 + ID 兜底，兼容两个大版本。
+            StoreResult result = deleteCollectionResource(collectionName);
+            if (result.isSuccess()) {
+                logger.info("Collection '{}' deleted successfully", collectionName);
+                return result;
+            }
+
+            String collectionId = getCollectionId(collectionName);
+            if (collectionId != null && !collectionId.equals(collectionName)) {
+                result = deleteCollectionResource(collectionId);
+                if (result.isSuccess()) {
+                    logger.info("Collection '{}' deleted successfully (by id {})", collectionName, collectionId);
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            logger.error("Error deleting collection '{}' from Chroma", collectionName, e);
+            return StoreResult.fail("Chroma delete collection failed: " + e.getMessage(), e);
+        }
+    }
+
+    /** 以给定路径参数（集合名称或集合 ID）执行一次 DELETE。 */
+    private StoreResult deleteCollectionResource(String collectionKey) throws IOException {
+        String responseBody = executeWithRetry(
+            () -> agentsFlexHttpClient.delete(buildCollectionBaseUrl(collectionKey), createHeaders(), null));
+        if (responseBody != null && !responseBody.isBlank()) {
+            Object responseObj = parseJsonResponse(responseBody);
+            if (responseObj instanceof Map && ((Map<?, ?>) responseObj).containsKey("error")) {
+                String errorMsg = "Error deleting collection: " + ((Map<?, ?>) responseObj).get("error");
+                logger.error(errorMsg);
+                return StoreResult.fail(errorMsg);
+            }
+        }
+        return StoreResult.success();
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         Objects.requireNonNull(documents, "Documents cannot be null");
 
@@ -705,6 +753,13 @@ public class ChromaVectorStore extends DocumentStore {
      * 构建特定集合操作的URL，包含tenant和database
      */
     private String buildCollectionUrl(String collectionId, String operation) {
+        return buildCollectionBaseUrl(collectionId) + "/" + encodePathSegment(operation);
+    }
+
+    /**
+     * 构建集合本身的 URL（不含具体操作后缀），用于删除集合等针对集合资源的请求
+     */
+    private String buildCollectionBaseUrl(String collectionId) {
         StringBuilder urlBuilder = new StringBuilder(baseUrl).append(BASE_API);
 
         if (tenant != null && !tenant.isEmpty()) {
@@ -715,8 +770,7 @@ public class ChromaVectorStore extends DocumentStore {
             }
         }
 
-        urlBuilder.append("/collections/").append(encodePathSegment(collectionId))
-            .append("/").append(encodePathSegment(operation));
+        urlBuilder.append("/collections/").append(encodePathSegment(collectionId));
         return urlBuilder.toString();
     }
 

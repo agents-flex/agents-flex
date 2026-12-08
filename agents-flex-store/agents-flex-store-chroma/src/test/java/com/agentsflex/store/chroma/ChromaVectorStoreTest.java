@@ -130,6 +130,27 @@ public class ChromaVectorStoreTest {
     }
 
     @Test
+    public void shouldDeleteWholeCollection() {
+        ChromaVectorStore store = newStore(true);
+        String collection = collectionName();
+        StoreOptions options = StoreOptions.ofCollectionName(collection);
+        String collectionsUrl = BASE_URL
+            + "/api/v2/tenants/default_tenant/databases/default_database/collections";
+
+        assertTrue(store.doStore(Arrays.asList(document("1", "content", "Title", 1, 0,
+            "category", "AI")), options).isSuccess());
+        assertTrue(AgentsFlexHttpClient.getDefault().get(collectionsUrl).contains(collection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.getMessage(), result.isSuccess());
+        assertFalse("collection should be removed from server",
+            AgentsFlexHttpClient.getDefault().get(collectionsUrl).contains(collection));
+
+        // 幂等：集合已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    @Test
     public void shouldRespectDisabledAutoCreation() throws Exception {
         String missing = collectionName();
         ChromaVectorStore store = newStore(false);

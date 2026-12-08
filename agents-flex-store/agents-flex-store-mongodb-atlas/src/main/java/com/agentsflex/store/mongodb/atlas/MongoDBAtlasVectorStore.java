@@ -115,6 +115,29 @@ public class MongoDBAtlasVectorStore extends DocumentStore implements AutoClosea
         return upsert(documents, options, "Update");
     }
 
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = null;
+        try {
+            collectionName = collectionName(options);
+            boolean exists = false;
+            for (String existing : database.listCollectionNames()) {
+                if (collectionName.equals(existing)) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) {
+                return StoreResult.success();
+            }
+            database.getCollection(collectionName).drop();
+            return StoreResult.success();
+        } catch (Exception e) {
+            return StoreResult.fail("MongoDB delete collection failed: " + collectionName
+                + ", " + e.getMessage(), e);
+        }
+    }
+
     private StoreResult upsert(List<Document> documents, StoreOptions options, String operation) {
         if (documents == null || documents.isEmpty()) {
             return StoreResult.success();

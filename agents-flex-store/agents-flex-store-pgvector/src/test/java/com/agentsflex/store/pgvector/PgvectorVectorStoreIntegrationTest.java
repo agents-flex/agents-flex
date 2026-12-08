@@ -12,6 +12,7 @@ package com.agentsflex.store.pgvector;
 import com.agentsflex.core.document.Document;
 import com.agentsflex.core.store.SearchWrapper;
 import com.agentsflex.core.store.StoreOptions;
+import com.agentsflex.core.store.StoreResult;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -19,6 +20,7 @@ import org.junit.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
@@ -164,6 +166,30 @@ public class PgvectorVectorStoreIntegrationTest {
         assertTrue(store.doDelete(Arrays.asList(1, 2), options).isSuccess());
         assertTrue(store.doSearch(search(new float[]{1, 0, 0}), options).isEmpty());
         assertTrue(store.doDelete(Collections.emptyList(), options).isSuccess());
+    }
+
+    @Test
+    public void shouldDropWholeCollectionTable() throws SQLException {
+        StoreOptions options = StoreOptions.ofCollectionName(firstCollection);
+        assertTrue(store.doStore(Collections.singletonList(document("doc-1", "content", "AI", 10,
+            new float[]{1, 0, 0})), options).isSuccess());
+        assertTrue("table should exist before drop", tableExists(firstCollection));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.getMessage(), result.isSuccess());
+        assertFalse("table should be dropped", tableExists(firstCollection));
+
+        // 幂等：表已不存在时仍返回成功（DROP TABLE IF EXISTS）
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    private boolean tableExists(String tableName) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("SELECT to_regclass('"
+                 + PgvectorVectorStore.quoteIdentifier(tableName) + "') IS NOT NULL")) {
+            return resultSet.next() && resultSet.getBoolean(1);
+        }
     }
 
     private SearchWrapper search(float[] vector) {

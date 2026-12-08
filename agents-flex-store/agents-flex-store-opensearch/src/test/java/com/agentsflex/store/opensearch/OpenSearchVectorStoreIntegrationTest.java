@@ -7,6 +7,7 @@ package com.agentsflex.store.opensearch;
 import com.agentsflex.core.document.Document;
 import com.agentsflex.core.store.SearchWrapper;
 import com.agentsflex.core.store.StoreOptions;
+import com.agentsflex.core.store.StoreResult;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -131,6 +132,23 @@ public class OpenSearchVectorStoreIntegrationTest {
 
         store.doDelete(Collections.singletonList("doc-1"), options);
         assertTrue(store.doSearch(search(), options).isEmpty());
+    }
+
+    @Test
+    public void shouldDeleteWholeIndex() throws IOException {
+        StoreOptions options = StoreOptions.ofCollectionName(firstIndex);
+        assertTrue(store.doStore(Collections.singletonList(
+            document("doc-1", "content", "AI", 10, new float[]{1.0f, 0.0f, 0.0f})), options).isSuccess());
+        assertTrue("index should exist before drop",
+            client.indices().exists(request -> request.index(firstIndex)).value());
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.getMessage(), result.isSuccess());
+        assertFalse("index should be dropped",
+            client.indices().exists(request -> request.index(firstIndex)).value());
+
+        // 幂等：索引已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
     }
 
     private SearchWrapper search() {

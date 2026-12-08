@@ -119,6 +119,26 @@ public class QdrantVectorStore extends DocumentStore {
         return upsert(documents, options, "Update");
     }
 
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = null;
+        try {
+            collectionName = collectionName(options);
+            if (!Boolean.TRUE.equals(client.collectionExistsAsync(collectionName).get())) {
+                return StoreResult.success();
+            }
+            Collections.CollectionOperationResponse response = client.deleteCollectionAsync(collectionName).get();
+            if (response != null && response.getResult()) {
+                return StoreResult.success();
+            }
+            return StoreResult.fail("Qdrant delete collection failed: " + collectionName);
+        } catch (Exception e) {
+            Exception cause = unwrap(e);
+            return StoreResult.fail("Qdrant delete collection failed: " + collectionName
+                + ", " + cause.getMessage(), cause);
+        }
+    }
+
     private StoreResult upsert(List<Document> documents, StoreOptions options, String operation) {
         if (documents == null || documents.isEmpty()) {
             return StoreResult.success();

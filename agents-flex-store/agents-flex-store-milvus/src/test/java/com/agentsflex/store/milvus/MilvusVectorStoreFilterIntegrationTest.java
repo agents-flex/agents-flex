@@ -17,6 +17,7 @@ package com.agentsflex.store.milvus;
 
 import com.agentsflex.core.document.Document;
 import com.agentsflex.core.store.SearchWrapper;
+import com.agentsflex.core.store.StoreOptions;
 import com.agentsflex.core.store.StoreResult;
 import com.agentsflex.core.store.exception.StoreException;
 import io.milvus.v2.client.ConnectConfig;
@@ -24,6 +25,7 @@ import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.common.ConsistencyLevel;
 import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.DropCollectionReq;
+import io.milvus.v2.service.collection.request.HasCollectionReq;
 import io.milvus.v2.service.collection.request.ReleaseCollectionReq;
 import io.milvus.v2.service.vector.request.SearchReq;
 import io.milvus.v2.service.vector.request.data.FloatVec;
@@ -38,6 +40,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -221,6 +224,24 @@ public class MilvusVectorStoreFilterIntegrationTest {
         invalidSearch.eq("category", new Object());
 
         store.search(invalidSearch);
+    }
+
+    @Test
+    public void shouldDropWholeCollection() {
+        StoreOptions options = StoreOptions.ofCollectionName(collectionName);
+        assertTrue("collection should exist before drop", collectionExists(collectionName));
+
+        StoreResult result = store.deleteCollection(options);
+        assertTrue(result.toString(), result.isSuccess());
+        assertFalse("collection should be dropped from Milvus", collectionExists(collectionName));
+
+        // 幂等：集合已不存在时仍返回成功
+        assertTrue(store.deleteCollection(options).isSuccess());
+        assertFalse("collection must not be re-created by the drop call", collectionExists(collectionName));
+    }
+
+    private boolean collectionExists(String name) {
+        return client.hasCollection(HasCollectionReq.builder().collectionName(name).build());
     }
 
     private SearchWrapper search() {

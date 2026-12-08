@@ -133,6 +133,23 @@ public class InfinityVectorStore extends DocumentStore implements AutoCloseable 
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collection = null;
+        try {
+            collection = collection(options);
+            JSONObject body = new JSONObject();
+            body.put("drop_option", "ignore_if_not_exists");
+            delete("/databases/" + config.getDatabaseName() + "/tables/" + collection, body);
+            schemaLocks.remove(collection);
+            writeLocks.remove(collection);
+            return StoreResult.success();
+        } catch (Exception exception) {
+            return StoreResult.fail("Infinity delete collection failed: " + collection
+                + ", " + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         // 删除后插入可确保整份 metadata 被覆盖，不会残留上一次写入但本次已移除的字段。
         return write(documents, options, "update");

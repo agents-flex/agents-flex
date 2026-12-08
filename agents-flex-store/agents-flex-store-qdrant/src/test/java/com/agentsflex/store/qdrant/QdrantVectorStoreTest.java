@@ -154,6 +154,23 @@ public class QdrantVectorStoreTest {
     }
 
     @Test
+    public void shouldDeleteWholeCollection() throws Exception {
+        QdrantVectorStore store = newStore(true);
+        String collection = collectionName();
+        StoreOptions options = StoreOptions.ofCollectionName(collection);
+
+        assertTrue(store.doStore(Arrays.asList(document("doc-1", "content", "Title", 1, 0,
+            "category", "AI")), options).isSuccess());
+        assertTrue(store.getClient().collectionExistsAsync(collection).get());
+
+        assertTrue(store.deleteCollection(options).isSuccess());
+        assertFalse(store.getClient().collectionExistsAsync(collection).get());
+
+        // 集已不存在时应幂等返回成功，便于上层“清空失败再重试”
+        assertTrue(store.deleteCollection(options).isSuccess());
+    }
+
+    @Test
     public void shouldCheckRealAvailability() {
         QdrantVectorStoreConfig config = new QdrantVectorStoreConfig();
         config.setUri("127.0.0.1:6334");

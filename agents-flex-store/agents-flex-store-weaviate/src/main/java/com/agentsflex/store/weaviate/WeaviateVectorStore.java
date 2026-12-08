@@ -113,6 +113,25 @@ public class WeaviateVectorStore extends DocumentStore {
         return upsert(documents, options, "Update");
     }
 
+    @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collectionName = null;
+        try {
+            collectionName = collectionName(options);
+            Result<Boolean> exists = client.schema().exists().withClassName(collectionName).run();
+            requireSuccess(exists, "Weaviate collection existence check failed");
+            if (!Boolean.TRUE.equals(exists.getResult())) {
+                return StoreResult.success();
+            }
+            requireSuccess(client.schema().classDeleter().withClassName(collectionName).run(),
+                "Delete Weaviate collection failed");
+            return StoreResult.success();
+        } catch (Exception e) {
+            return StoreResult.fail("Weaviate delete collection failed: " + collectionName
+                + ", " + e.getMessage(), e);
+        }
+    }
+
     private StoreResult upsert(List<Document> documents, StoreOptions options, String operation) {
         if (documents == null || documents.isEmpty()) {
             return StoreResult.success();

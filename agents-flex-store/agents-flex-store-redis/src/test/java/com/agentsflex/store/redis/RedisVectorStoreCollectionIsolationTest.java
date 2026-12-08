@@ -20,6 +20,7 @@ import com.agentsflex.core.model.embedding.EmbeddingModel;
 import com.agentsflex.core.model.embedding.EmbeddingOptions;
 import com.agentsflex.core.store.SearchWrapper;
 import com.agentsflex.core.store.StoreOptions;
+import com.agentsflex.core.store.StoreResult;
 import com.agentsflex.core.store.VectorData;
 import org.junit.After;
 import org.junit.Assume;
@@ -93,6 +94,29 @@ public class RedisVectorStoreCollectionIsolationTest {
 
         assertSingleDocument(collectionA, "doc-a", "content-a");
         assertSingleDocument(collectionB, "doc-b", "content-b");
+    }
+
+    @Test
+    public void shouldDeleteWholeCollectionWithIndexAndDocuments() {
+        collectionA = "collection-drop-" + UUID.randomUUID();
+        storeDocument(collectionA, "doc-a", "content-a");
+        assertSingleDocument(collectionA, "doc-a", "content-a");
+        assertTrue("index should exist before drop", store.getIndexInfo(collectionA) != null);
+
+        String prefix = store.config.getStorePrefix() + collectionA + ":";
+        assertTrue("document keys should exist before drop",
+            !store.jedis.keys(prefix + "*").isEmpty());
+
+        StoreResult result = store.deleteCollection(StoreOptions.ofCollectionName(collectionA));
+        assertTrue(result.getMessage(), result.isSuccess());
+
+        // 索引与文档键都应被删除（FT.DROPINDEX ... DD）
+        assertNull(store.getIndexInfo(collectionA));
+        assertTrue("document keys should be removed together with index",
+            store.jedis.keys(prefix + "*").isEmpty());
+
+        // 幂等：索引已不存在时仍返回成功，方便上层重试
+        assertTrue(store.deleteCollection(StoreOptions.ofCollectionName(collectionA)).isSuccess());
     }
 
     @Test

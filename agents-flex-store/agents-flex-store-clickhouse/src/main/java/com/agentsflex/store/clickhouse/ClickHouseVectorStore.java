@@ -87,6 +87,29 @@ public class ClickHouseVectorStore extends DocumentStore {
     }
 
     @Override
+    protected StoreResult doDeleteCollection(StoreOptions options) {
+        String collection = null;
+        try {
+            collection = resolveCollection(options);
+            Object lock = collectionLocks.computeIfAbsent(collection, key -> new Object());
+            synchronized (lock) {
+                try (Connection connection = openDatabaseConnection()) {
+                    if (!tableExists(connection, collection)) {
+                        return StoreResult.success();
+                    }
+                    try (Statement statement = connection.createStatement()) {
+                        statement.executeUpdate("DROP TABLE " + table(collection));
+                    }
+                }
+            }
+            return StoreResult.success();
+        } catch (Exception exception) {
+            return StoreResult.fail("ClickHouse delete collection failed: " + collection
+                + ", " + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
     public StoreResult doUpdate(List<Document> documents, StoreOptions options) {
         // ClickHouse 没有低成本的逐行 UPDATE，覆盖写入统一采用同步删除后插入。
         return write(documents, options, "update");
