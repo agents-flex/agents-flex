@@ -57,7 +57,7 @@ public class ContextSearchProvider implements SearchProvider {
 
     @Override
     public List<SearchResult> search(SearchRequest request) {
-        if (request == null || StringUtil.noText(request.getQuery()) || request.getQuery().length() > 500) {
+        if (request == null || StringUtil.noText(request.getQuery()) || request.getQuery().codePointCount(0, request.getQuery().length()) > 500) {
             throw new IllegalArgumentException("query must contain between 1 and 500 characters");
         }
         int count = request.getMaxResults() == null ? 10 : request.getMaxResults();
