@@ -16,12 +16,15 @@
 package com.agentsflex.skill.runtime;
 
 import com.agentsflex.core.model.chat.tool.Tool;
+import com.agentsflex.core.model.chat.tool.ToolScanner;
 import com.agentsflex.skill.Skill;
 import com.agentsflex.skill.SkillsTool;
 import com.agentsflex.skill.file.FilePublishRequest;
 import com.agentsflex.skill.file.FilePublisher;
 import com.agentsflex.skill.file.PublishedFile;
 import com.agentsflex.skill.local.LocalSkillRuntime;
+import com.agentsflex.skill.tools.SkillRuntimeFilePublishTools;
+import com.agentsflex.skill.tools.SkillRuntimeSearchTools;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -220,8 +223,42 @@ public class SkillRuntimeTest {
         assertEquals("application/vnd.openxmlformats-officedocument.presentationml.presentation",
             captured.get().getContentType());
         assertEquals(18, captured.get().getContentLength());
-        assertTrue(result.toString().contains("https://files.example.test/attachments/runtime-report.pptx"));
-        assertTrue(result.toString().contains("Expires at: 1893456000000"));
+        String publishResult = result.toString();
+        assertTrue(publishResult.contains("https://files.example.test/attachments/runtime-report.pptx"));
+        assertTrue(publishResult.contains("Valid for: "));
+        assertTrue(publishResult.contains("temporary link"));
+        // 有效期换算成「还能用多久」后模型才能直接转述给用户；毫秒时间戳不该出现在结果里。
+        assertFalse("publish_file 不能把毫秒时间戳直接返回给模型",
+            publishResult.contains("1893456000000"));
+    }
+
+    /**
+     * 失效时间被换算成可读的有效期，而不是原始毫秒值。
+     *
+     * <p>取「7 天差 1 秒」，覆盖四舍五入到小时后仍然应该算作 7 天，而不是 6 天 23 小时。</p>
+     */
+    @Test
+    public void publishResultReportsRemainingValidityInReadableDays() {
+        long sevenDaysLater = System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000 - 1000L;
+
+        String result = publishWithExpiry(sevenDaysLater);
+
+        assertTrue(result, result.contains("Valid for: 7 days"));
+        assertFalse(result, result.contains("Valid for: 6 days"));
+    }
+
+    @Test
+    public void publishResultMarksExpiredLink() {
+        String result = publishWithExpiry(System.currentTimeMillis() - 1000L);
+
+        assertTrue(result, result.contains("Valid for: expired"));
+    }
+
+    @Test
+    public void publishResultOmitsValidityWhenExpiryIsUnknown() {
+        String result = publishWithExpiry(null);
+
+        assertFalse(result, result.contains("Valid for:"));
     }
 
     @Test
@@ -428,6 +465,71 @@ public class SkillRuntimeTest {
         assertFalse(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, ".env").toPath()));
         assertFalse(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, "credentials.json").toPath()));
         assertTrue(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, "SKILL.md").toPath()));
+    }
+
+    /**
+     * 用指定的失效时间发布一个 Runtime 文件，返回工具给模型的文本。
+     *
+     * @param expiresAt 失效时间；{@code null} 表示永久地址或未知
+     */
+    private static String publishWithExpiry(Long expiresAt) {
+        RecordingRuntime runtime = new RecordingRuntime();
+        runtime.fileSystem.writeText("/runtime/output/report.txt", "report-bytes");
+        FilePublisher publisher = request -> PublishedFile.builder()
+            .url("https://files.example.test/attachments/report.txt")
+            .fileName(request.getFileName())
+            .contentType(request.getContentType())
+            .contentLength(request.getContentLength())
+            .expiresAt(expiresAt)
+            .build();
+        Tool publishTool = tool(
+            ToolScanner.scan(new SkillRuntimeFilePublishTools(runtime, publisher)), "publish_file");
+        Map<String, Object> args = new HashMap<>();
+        args.put("filePath", "/runtime/output/report.txt");
+        return publishTool.invoke(args).toString();
+    }
+
+    /**
+     * 只传 {@code offset}、不传 {@code headLimit} 时，跳过前 N 条不能影响后续文件的遍历。
+     *
+     * <p>{@code headLimit} 缺省为 {@link Integer#MAX_VALUE}，与 {@code offset} 相加会溢出成负数，
+     * 旧实现因此读完第一个命中文件就结束遍历，后面的文件被静默漏掉。</p>
+     */
+    @Test
+    public void grepKeepsScanningFilesWhenOnlyOffsetIsProvided() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        runtime.fileSystem.writeText("/runtime/a.txt", "alpha\n");
+        runtime.fileSystem.writeText("/runtime/b.txt", "alpha again\n");
+        Tool grepTool = tool(ToolScanner.scan(new SkillRuntimeSearchTools(runtime)), "grep");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("pattern", "alpha");
+        args.put("path", "/runtime");
+        args.put("offset", 1);
+
+        assertEquals("/runtime/b.txt", grepTool.invoke(args).toString());
+    }
+
+    /**
+     * 只传 {@code offset} 时，命中条数超过该偏移量也必须能正常截取结果，而不是抛下标越界。
+     */
+    @Test
+    public void grepPagesResultsWithoutIntegerOverflow() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        for (int i = 1; i <= 3; i++) {
+            runtime.fileSystem.writeText("/runtime/file" + i + ".txt", "needle\n");
+        }
+        Tool grepTool = tool(ToolScanner.scan(new SkillRuntimeSearchTools(runtime)), "grep");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("pattern", "needle");
+        args.put("path", "/runtime");
+        args.put("offset", 1);
+
+        String result = grepTool.invoke(args).toString();
+
+        assertFalse(result, result.startsWith("Error"));
+        assertEquals("/runtime/file2.txt\n/runtime/file3.txt", result);
     }
 
     private static Tool tool(List<Tool> tools, String name) {

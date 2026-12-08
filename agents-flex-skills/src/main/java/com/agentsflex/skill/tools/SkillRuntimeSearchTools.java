@@ -232,6 +232,9 @@ public class SkillRuntimeSearchTools {
         int after = Math.max(0, context != null ? context : contextAfter == null ? 0 : contextAfter);
         int skip = Math.max(0, offset == null ? 0 : offset);
         int limit = headLimit != null && headLimit > 0 ? headLimit : Integer.MAX_VALUE;
+        // 未指定 headLimit 时 limit 为 Integer.MAX_VALUE，与 skip 相加会溢出成负数，
+        // 导致「只传 offset」的调用提前结束遍历，或在截取结果时抛下标越界。
+        long stopAfter = (long) skip + limit;
         List<String> results = new ArrayList<>();
         String root = defaultPath(path);
 
@@ -253,7 +256,7 @@ public class SkillRuntimeSearchTools {
                     addLineResults(results, file.getPath(), content, regex, mode, before, after,
                         showLineNumbers == null || showLineNumbers);
                 }
-                if (results.size() >= skip + limit) {
+                if (results.size() >= stopAfter) {
                     break;
                 }
             }
@@ -261,7 +264,7 @@ public class SkillRuntimeSearchTools {
                 return "No matches found for pattern: " + pattern;
             }
             int from = Math.min(skip, results.size());
-            int to = Math.min(results.size(), from + limit);
+            int to = (int) Math.min((long) results.size(), (long) from + limit);
             String joined = String.join("\n", results.subList(from, to));
             return joined.length() > MAX_OUTPUT_LENGTH
                 ? joined.substring(0, MAX_OUTPUT_LENGTH) + "\n... (output truncated)" : joined;
