@@ -133,6 +133,10 @@
             <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-image-volcengine</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-image-minimax</artifactId>
+        </dependency>
         <!--image model end-->
 
         <!--video model start-->
