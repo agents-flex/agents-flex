@@ -163,8 +163,13 @@ model.chat(new SimplePrompt("你好"), options);
 | `qwen` | `enable_thinking` | 布尔值 |
 | `deepseek` | `thinking.type` | `enabled` / `disabled` |
 | `openai` | `reasoning_effort` | `medium` / `none`，仅限支持这两个值的 Chat Completions 模型 |
+| `minimax-m4` | 默认由模型决定推理深度 | 思考始终开启；显式关闭时报错，工具续接会回传 `reasoning_content` |
 | `ollama` | `reasoning_effort` | Ollama 的 OpenAI 兼容接口 |
 | `ollama_native` | `think` | 仅供自行实现原生接口的请求构建器使用 |
+
+连接 MiniMax M4 时可在 `OpenAIChatConfig.builder()` 上设置 `.endpoint("https://api.minimax.io")`、
+`.model("MiniMax-M4")` 和 `.thinkingProtocol("minimax-m4")`。需要调节深度时，在单次请求的 `extraBody`
+中设置 `reasoning_effort`，可选 `low`、`medium`、`high`、`xhigh` 或 `max`。
 
 `supportThinking=false` 的连接拒绝显式开关，不静默忽略。`extraBody` 与生成的同名思考参数冲突时也会报错。
 自定义网关可调用 `config.setThinkingProtocolHandler(ThinkingProtocol)` 实现参数映射，无需替换整个请求构建器。

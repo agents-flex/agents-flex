@@ -43,6 +43,19 @@ public enum ThinkingProtocols implements ThinkingProtocol {
             return !Boolean.FALSE.equals(enabled);
         }
     },
+    MINIMAX_M4 {
+        @Override
+        public void apply(Boolean enabled, Map<String, Object> body) {
+            if (Boolean.FALSE.equals(enabled)) {
+                throw new IllegalArgumentException("MiniMax M4 requires thinking; use reasoning_effort to adjust its depth");
+            }
+        }
+
+        @Override
+        public boolean preserveReasoningContent(Boolean enabled) {
+            return true;
+        }
+    },
     /**
      * 适用于支持 medium / none 的 Chat Completions 模型；不代表所有 OpenAI 模型。
      */
