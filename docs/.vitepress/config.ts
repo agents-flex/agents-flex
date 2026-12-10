@@ -79,6 +79,7 @@ const mediaSidebar = [
             {text: 'Gemini', link: '/zh/image/gemini'},
             {text: '阿里云百炼', link: '/zh/image/aliyun'},
             {text: '火山引擎', link: '/zh/image/volcengine'},
+            {text: 'MiniMax H3', link: '/zh/image/minimax'},
             {text: 'Gitee AI', link: '/zh/image/gitee'},
         ]
     },
