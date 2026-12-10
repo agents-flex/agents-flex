@@ -75,6 +75,24 @@ public class ThinkingProtocolTest {
     }
 
     @Test
+    public void minimaxM4PreservesToolReasoningAndAcceptsPerRequestEffort() {
+        BaseChatConfig config = config("minimax-m4");
+        config.setModel("MiniMax-M4");
+        JSONObject result = JSON.parseObject(builder.buildRequestBody(toolPrompt(), null, config));
+        assertEquals("MiniMax-M4", result.getString("model"));
+        assertEquals("look up weather", result.getJSONArray("messages").getJSONObject(1).getString("reasoning_content"));
+        assertFalse(result.containsKey("reasoning_effort"));
+        assertFalse(result.containsKey("thinking"));
+
+        ChatOptions options = ChatOptions.builder().thinkingEnabled(true).build();
+        for (String effort : new String[]{"low", "medium", "high", "xhigh", "max"}) {
+            options.setExtraBody(Collections.singletonMap("reasoning_effort", effort));
+            assertEquals(effort, body(config, options).getString("reasoning_effort"));
+        }
+        assertThrows(IllegalArgumentException.class, () -> body(config, ChatOptions.builder().thinkingEnabled(false).build()));
+    }
+
+    @Test
     public void streamFinalReasoningSurvivesSerializationAndToolContinuation() {
         AtomicReference<AiMessage> completed = new AtomicReference<>();
         BaseStreamClientListener listener = new BaseStreamClientListener(null, new ChatContext(), null,

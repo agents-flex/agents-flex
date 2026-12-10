@@ -29,6 +29,7 @@
 | 阿里云百炼    | `agents-flex-image-aliyun`     |
 | 火山引擎     | `agents-flex-image-volcengine` |
 | Gitee AI | `agents-flex-image-gitee`      |
+| MiniMax H3 | `agents-flex-image-minimax` |
 
 ## 第二步：配置密钥
 
