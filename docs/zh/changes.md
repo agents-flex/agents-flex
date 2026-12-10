@@ -1,5 +1,38 @@
 # Agents-Flex ChangeLog
 
+## v2.3.3 20261210
+- feat(chat): support the MiniMax M4 thinking protocol
+- feat(image): add MiniMax H3 text-to-image generation
+- feat(store): support adding and deleting sets in vector databases
+- feat(store): support deleting vector database collections
+- feat(websearch): set User-Agent on Tapline search requests
+- feat(websearch): add Tapline search provider
+- fix(jdbc-store): support Oracle time query syntax
+- fix(thinking): allow safe fallback for disabled thinking with none protocol
+- feat(websearch): add Keenable search provider
+- feat(doc-extractor): set default to Markdown with HTML tables
+- refactor(extractor): simplify to TextBlock model
+- refactor(extractor): use structured block model
+- refactor(extractor): migrate extractors to structured document model
+- chore(core): exclude conflicting transitive dependencies
+- feat(websearch): add SpecStream search provider
+- fix(mcp): read JSON Schema type unions and non-string enums
+- fix(skill): escape front matter values before building the XML summary
+- fix(core): stop infinite recursion in Condition.toString and value rendering
+- feat(websearch): add Outcrawl search provider
+- fix(query): reject null comparison values instead of matching nothing
+- chore(skills): optimize temporary file expiration
+- fix(skill): match the front matter delimiter as a line, not a substring
+- fix(text2sql): detect the row cap by keyword instead of substring
+- fix(text2sql): insert the tenant filter into the WHERE clause
+- feat(skills): add Predicate-based skill filter for directory loading
+- fix(websearch): fail when the search API replies with an HTTP error
+- feat(websearch): add SerpBase search provider
+- docs(agent): add context token usage documentation
+- feat(compression): add usage-based compression and limit recovery
+- fix(document): avoid redundant overlapping tail chunks
+
+
 ## v2.3.2 20261028
 - docs(observability): add Grafana tutorial and enhance cache probe demo
 - feat(ocr): add structured document model to OCR response and providers

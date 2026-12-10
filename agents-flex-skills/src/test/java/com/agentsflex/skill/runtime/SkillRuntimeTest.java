@@ -221,7 +221,8 @@ public class SkillRuntimeTest {
             captured.get().getContentType());
         assertEquals(18, captured.get().getContentLength());
         assertTrue(result.toString().contains("https://files.example.test/attachments/runtime-report.pptx"));
-        assertTrue(result.toString().contains("Expires at: 1893456000000"));
+        assertTrue(result.toString().contains("Valid for:"));
+        assertTrue(result.toString().contains("this is a temporary link"));
     }
 
     @Test

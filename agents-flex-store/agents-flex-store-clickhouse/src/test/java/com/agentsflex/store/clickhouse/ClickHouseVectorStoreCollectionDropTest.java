@@ -65,6 +65,9 @@ public class ClickHouseVectorStoreCollectionDropTest {
 
     @After
     public void tearDown() throws Exception {
+        if (database == null) {
+            return;
+        }
         try (Connection connection = connection("default"); Statement statement = connection.createStatement()) {
             statement.executeUpdate("DROP DATABASE IF EXISTS `" + database + "` SYNC");
         }
