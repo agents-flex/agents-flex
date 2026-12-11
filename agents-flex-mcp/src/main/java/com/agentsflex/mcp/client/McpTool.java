@@ -149,13 +149,18 @@ public class McpTool implements Tool {
             throw new McpCallException("MCP Tool call exception, tool name: " + mcpOriginalTool.name(), e);
         }
 
-        if (callToolResult.isError() != null && callToolResult.isError()) {
-            throw new McpCallException("MCP Tool call exception, tool name: " + mcpOriginalTool.name() + ", info: " + callToolResult.structuredContent());
+        if (callToolResult == null) {
+            return null;
+        }
+
+        if (Boolean.TRUE.equals(callToolResult.isError())) {
+            throw new McpCallException("MCP Tool call exception, tool name: " + mcpOriginalTool.name()
+                + ", info: " + extractErrorInfo(callToolResult));
         }
 
         List<McpSchema.Content> content = callToolResult.content();
         if (content == null || content.isEmpty()) {
-            return null;
+            return callToolResult.structuredContent();
         }
 
         if (content.size() == 1 && content.get(0) instanceof McpSchema.TextContent) {
@@ -163,5 +168,38 @@ public class McpTool implements Tool {
         }
 
         return content;
+    }
+
+    /**
+     * 提取工具报错详情。
+     *
+     * <p>MCP 工具返回 {@code isError=true} 时，错误信息通常放在 {@code content} 的
+     * {@link McpSchema.TextContent} 中，而 {@code structuredContent} 往往为 {@code null}。
+     * 优先保留已提供的 {@code structuredContent}，为空时回退到 {@code content} 文本。</p>
+     */
+    private static Object extractErrorInfo(McpSchema.CallToolResult result) {
+        if (result.structuredContent() != null) {
+            return result.structuredContent();
+        }
+        List<McpSchema.Content> content = result.content();
+        if (content == null || content.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (McpSchema.Content item : content) {
+            if (item == null) {
+                continue;
+            }
+            String part = item instanceof McpSchema.TextContent
+                ? ((McpSchema.TextContent) item).text()
+                : String.valueOf(item);
+            if (part != null) {
+                if (sb.length() > 0) {
+                    sb.append('\n');
+                }
+                sb.append(part);
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : null;
     }
 }
