@@ -82,9 +82,10 @@
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-exporter-otlp</artifactId>
             <exclusions>
+                <!-- OTLP 与核心模块共用 OkHttp 4，避免 okhttp-jvm 5 及其 okio-jvm 引入重复类。 -->
                 <exclusion>
-                    <groupId>com.squareup.okio</groupId>
-                    <artifactId>okio-jvm</artifactId>
+                    <groupId>com.squareup.okhttp3</groupId>
+                    <artifactId>okhttp-jvm</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
