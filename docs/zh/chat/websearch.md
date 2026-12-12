@@ -19,7 +19,7 @@
 
 ### 1.2 核心特性
 
-- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline 等主流搜索引擎支持
+- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline 等主流搜索引擎支持
 - **领域过滤**：支持白名单（allowedDomains）和黑名单（blockedDomains）域名过滤
 - **结果格式化**：自动将搜索结果转换为 Markdown 格式，便于 LLM 理解
 - **Builder 模式**：提供流畅的 API 构建方式
@@ -71,6 +71,7 @@ graph TB
     C --> E[BochaSearchProvider]
     C --> F[BaiduQianfanSearchProvider]
     C --> G[TavilySearchProvider]
+    C --> WZ[WebzSearchProvider]
     C --> CTX[ContextSearchProvider]
     C --> H[FirecrawlSearchProvider]
     C --> J[YouSearchProvider]
@@ -325,6 +326,22 @@ WebSearchTool searchTool = new WebSearchTool(provider);
 String results = searchTool.webSearch("Java 17 new features", null, null);
 System.out.println(results);
 ```
+
+#### 使用 Webz.io News Search
+
+配置 `WEBZ_API_TOKEN` 后，可用自然语言搜索最近 30 天的新闻。成功请求会消耗 Webz.io 账户额度。
+
+```java
+import com.agentsflex.websearch.WebSearchTool;
+import com.agentsflex.websearch.webz.WebzSearchProvider;
+import java.util.Collections;
+
+WebzSearchProvider provider = new WebzSearchProvider(System.getenv("WEBZ_API_TOKEN"));
+WebSearchTool searchTool = new WebSearchTool(provider);
+String results = searchTool.webSearch("近期电池技术进展", Collections.singletonList("nature.com"), null);
+```
+
+`allowedDomains` 和 `blockedDomains` 分别对应 `filters.domain` 和 `filters.exclude_domain`。如需按语言、国家、发布时间、情感或股票代码筛选，可直接调用 `provider.search(request, filters)`，其中 `filters` 为遵循 [Webz.io 过滤条件](https://docs.webz.io/docs/webz/news-search-api-filters) 的 `Map<String, ?>`。结果摘要优先采用匹配的原文片段，缺失时使用文章摘要。
 
 #### 使用 Context.dev Search
 
@@ -599,6 +616,7 @@ String results = tool.webSearch("Kubernetes deployment guide", null, null);
 | Bocha | `bocha/BochaSearchProvider.java` | https://bocha-ai.feishu.cn/wiki/HmtOw1z6vik14Fkdu5uc9VaInBb  |
 | Brave | `brave/BraveSearchProvider.java` | https://api.search.brave.com/app/documentation               |
 | Tavily | `tavily/TavilySearchProvider.java` | https://docs.tavily.com                                      |
+| Webz.io | `webz/WebzSearchProvider.java` | https://docs.webz.io/docs/webz/news-search-api |
 | Context.dev | `context/ContextSearchProvider.java` | https://docs.context.dev/api-reference/web-scraping/search |
 | Firecrawl | `firecrawl/FirecrawlSearchProvider.java` | https://docs.firecrawl.dev/features/search                   |
 | You.com | `you/YouSearchProvider.java` | https://you.com/docs/api-reference/search/v1-search?utm_source=agents-flex-agents-flex&utm_medium=oss_integration&utm_campaign=2026-10-oss-integrations&utm_content=docs |
