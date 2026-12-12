@@ -1,4 +1,4 @@
-<h4 align="right"><strong>English</strong> | <a href="./readme_zh.md">简体中文</a></h4>
+<h4 align="right"><strong>English</strong> | <a href="./readme_zh.md">简体中文</a> | <a href="./readme_zh-TW.md">繁體中文（臺灣）</a></h4>
 
 <p align="center">
   <img src="./docs/assets/images/banner-v2.png" alt="Agents-Flex banner"/>
