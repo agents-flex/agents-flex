@@ -170,6 +170,34 @@ java -Dmcp.input.api-token=... -jar app.jar
 
 只配置 `url` 且没有类型时，`getTransportOrType()` 会选择 `http`。
 
+### 示例：Floo 远程服务
+
+[Floo](https://getfloo.com) 让 Agent 构建并运行生产级 Web 应用，提供托管、Postgres、登录、定时任务和文件存储，并通过 MCP 管理。它的 MCP Server 是远程 Streamable HTTP 服务，地址为 `https://api.getfloo.com/mcp`，使用 Floo API Key 通过 `Authorization: Bearer` Header 认证（也支持 OAuth，见 [Floo MCP 文档](https://getfloo.com/docs/guides/mcp)）。
+
+由于 Header 中的占位符不会被展开，需要由应用从环境变量读取密钥后，再通过 `registerFromJson(...)` 注册：
+
+```java
+String flooKey = System.getenv("FLOO_KEY");
+String configJson = """
+    {
+      "mcpServers": {
+        "floo": {
+          "transport": "http-stream",
+          "url": "https://api.getfloo.com/mcp",
+          "headers": {"Authorization": "Bearer %s"}
+        }
+      }
+    }
+    """.formatted(flooKey);
+
+McpClientManager manager = McpClientManager.getInstance();
+manager.registerFromJson(configJson);
+
+Tool listApps = manager.getMcpTool("floo", "list_apps");
+```
+
+连接后可以把 Floo 的 `list_orgs`、`list_apps`、`create_app`、`plan_deploy`、`get_logs`、`set_env_var` 等工具像普通 Tool 一样加入 Prompt。完整可运行示例见仓库 `demos/floo-mcp-demo`（需要 JDK 17+，运行前设置环境变量 `FLOO_KEY`）。
+
 ## 生命周期
 
 `McpClientManager` 是进程内单例：
