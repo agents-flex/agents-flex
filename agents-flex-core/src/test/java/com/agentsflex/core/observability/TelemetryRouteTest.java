@@ -18,6 +18,8 @@ package com.agentsflex.core.observability;
 import com.agentsflex.core.model.client.AgentsFlexHttpClient;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.exporter.otlp.metrics.OtlpGrpcMetricExporter;
+import io.opentelemetry.exporter.otlp.trace.OtlpGrpcSpanExporter;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.metrics.Aggregation;
 import io.opentelemetry.sdk.metrics.InstrumentType;
@@ -36,6 +38,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -48,6 +51,21 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class TelemetryRouteTest {
+
+    @Test
+    public void shouldShareOneHttpStackWithOtlpExporters() throws IOException {
+        ClassLoader loader = getClass().getClassLoader();
+        for (String resource : new String[]{"okhttp3/OkHttpClient.class", "okio/Buffer.class"}) {
+            assertEquals(resource, 1, Collections.list(loader.getResources(resource)).size());
+        }
+
+        // Exercise sender discovery without connecting to an external collector.
+        try (OtlpGrpcSpanExporter spans = OtlpGrpcSpanExporter.getDefault();
+             OtlpGrpcMetricExporter metrics = OtlpGrpcMetricExporter.getDefault()) {
+            assertTrue(spans.flush().isSuccess());
+            assertTrue(metrics.flush().isSuccess());
+        }
+    }
 
     @Test
     public void shouldFanOutSpansAndMetricsToEveryDestination() {
