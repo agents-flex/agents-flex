@@ -246,6 +246,8 @@ public class Message {
                 byte[] payloadBytes = new byte[payloadLength];
                 buffer.get(payloadBytes);
                 message.setPayload(payloadBytes);
+            } else {
+                message.setPayload(new byte[0]);
             }
         }
 
@@ -298,9 +300,11 @@ public class Message {
         }
 
         // Write payload if present
-        if (payload != null && payload.length > 0) {
+        if (payload != null) {
             buffer.write(ByteBuffer.allocate(4).putInt(payload.length).array());
-            buffer.write(payload);
+            if (payload.length > 0) {
+                buffer.write(payload);
+            }
         }
         return buffer.toByteArray();
     }

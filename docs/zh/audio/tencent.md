@@ -175,7 +175,7 @@ config.setAppId(System.getenv("TENCENT_APP_ID"));
 - **位置**：`com.agentsflex.audio.tencent.TencentSpeechToTextConfig`
 - **继承**：`BaseTencentConfig`
 - **作用**：语音识别服务的配置类。
-**属性**：与 `BaseTencentConfig` 相同，无额外属性。
+- **新增属性**：`engineModel`，识别引擎模型，默认 `16k_zh`（可选 `16k_zh_large`、`16k_en` 等），同步 STT 与流式 STT 都会使用。
 
 **使用示例**：
 
@@ -231,6 +231,31 @@ public TencentSpeechToTextModel(TencentSpeechToTextConfig config)
 ```java
 @Override
 public SpeechToTextResponse stt(SpeechToTextRequest request)
+```
+
+
+#### 4.1 TencentStreamingSpeechToTextModel
+
+**位置**：`com.agentsflex.audio.tencent.TencentStreamingSpeechToTextModel`
+
+**实现接口**：`StreamingSpeechToTextModel`, `Closeable`
+
+**作用**：腾讯云实时语音识别（流式 STT）模型实现，基于 asrv2 `SpeechRecognizer`。
+
+**构造方法**：
+
+```java
+public TencentStreamingSpeechToTextModel(TencentSpeechToTextConfig config)
+```
+
+**主要方法**：
+
+```java
+void addListener(StreamingSpeechToTextListener listener)
+void init(SpeechToTextOptions options)
+void sendAudio(byte[] audioData)
+void finish()
+void close() throws IOException
 ```
 
 
@@ -336,6 +361,61 @@ public class SimpleSTT {
     }
 }
 ```
+
+
+
+### 流式 STT（边说边出字）
+
+腾讯云流式识别基于 `tencentcloud-speech-sdk-java` 的 asrv2 `SpeechRecognizer`，音频要求 PCM 16bit 单声道（推荐 16kHz）。
+
+```java
+import com.agentsflex.audio.tencent.TencentSpeechToTextConfig;
+import com.agentsflex.audio.tencent.TencentStreamingSpeechToTextModel;
+import com.agentsflex.core.audio.stt.*;
+
+TencentSpeechToTextConfig config = new TencentSpeechToTextConfig();
+config.setAppId(System.getenv("TENCENT_APP_ID"));
+config.setSecretId(System.getenv("TENCENT_SECRET_ID"));
+config.setSecretKey(System.getenv("TENCENT_SECRET_KEY"));
+config.setEngineModel("16k_zh"); // 可选：16k_zh、16k_zh_large、16k_en 等
+
+TencentStreamingSpeechToTextModel stt = new TencentStreamingSpeechToTextModel(config);
+stt.addListener(new StreamingSpeechToTextListener() {
+    @Override
+    public void onPartialResult(SpeechToTextResponse response) {
+        System.out.println("实时字幕: " + response.getResult());
+    }
+
+    @Override
+    public void onResult(SpeechToTextResponse response) {
+        System.out.println("定稿: " + response.getResult());
+    }
+
+    @Override
+    public void onError(Throwable throwable) {
+        throwable.printStackTrace();
+    }
+});
+
+SpeechToTextOptions options = new SpeechToTextOptions();
+options.setSampleRate(16000);
+options.setVadSilenceTime(1000); // 可选，开启 VAD 时的静音断句时长（ms）
+
+stt.init(options);
+
+// 持续发送 100~200ms 的 PCM 音频块
+// stt.sendAudio(pcmChunk);
+
+stt.finish(); // 结束说话，等待服务端最终结果
+stt.close();
+```
+
+**说明**：
+
+- `TencentSpeechToTextConfig.engineModel` 默认 `16k_zh`，同步 STT / 流式 STT 都会使用；单次请求可通过
+  `options.putMetadata("engineModel", "16k_zh_large")` 覆盖。
+- 其他厂商参数可通过 `options.putMetadata(...)` 透传：`hotwordList`、`hotWordId`、`customizationId`、`maxSpeakTime`。
+- 回调 `SpeechToTextResponse` 的元数据包含：`sentenceIndex`、`beginTime`、`endTime`、`sliceType`、`final`。
 
 
 

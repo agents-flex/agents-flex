@@ -1,6 +1,5 @@
-package com.agentsflex.audio.tecent;
+package com.agentsflex.audio.tencent;
 
-import com.agentsflex.audio.tencent.*;
 import com.agentsflex.core.audio.stt.SpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextRequest;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;

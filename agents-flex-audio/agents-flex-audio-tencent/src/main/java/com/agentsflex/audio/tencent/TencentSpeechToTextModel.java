@@ -50,7 +50,8 @@ public class TencentSpeechToTextModel implements SpeechToTextModel {
         FlashRecognizer recognizer = new FlashRecognizer(asrConfig);
         byte[] data = request.getAudioBytes();
         FlashRecognitionRequest recognitionRequest = FlashRecognitionRequest.initialize();
-        recognitionRequest.setEngineType("16k_zh");
+        recognitionRequest.setEngineType(request.getOptions().getMetadata("engineModel",
+            String.class, config.getEngineModel()));
         recognitionRequest.setFirstChannelOnly(1);
         recognitionRequest.setVoiceFormat(request.getOptions().getFormatOrDefault(request.guessAudioFormat()));
         recognitionRequest.setSpeakerDiarization(0);

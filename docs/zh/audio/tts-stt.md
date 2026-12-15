@@ -42,16 +42,29 @@ Agents-Flex 音频模块是一个统一的语音处理框架，提供 **语音�
 
 #### STT 核心接口
 
+**同步 STT**：
+
 ```
 SpeechToTextModel (接口)
     └── stt(SpeechToTextRequest): SpeechToTextResponse
 ```
 
+**流式 STT**：
+
+```
+StreamingSpeechToTextModel (接口)
+    ├── init(SpeechToTextOptions)
+    ├── sendAudio(byte[])
+    ├── finish()
+    ├── addListener(StreamingSpeechToTextListener)
+    └── close()
+```
 
 **设计要点**：
 
 - **单一职责**：仅负责将音频转换为文本
 - **同步调用**：一次请求返回完整识别结果
+- **流式识别**：边说话边返回中间文本和分句最终文本
 - **多源支持**：支持文件、URL、数据流三种音频输入方式
 - **自动格式检测**：内置 `AudioFormatUtil` 智能识别音频格式
 
@@ -60,6 +73,9 @@ SpeechToTextModel (接口)
 | 类名 | 职责 |
 |------|------|
 | `SpeechToTextModel` | STT 模型接口，定义 `stt()` 方法 |
+| `StreamingSpeechToTextModel` | 流式 STT 模型接口，定义音频推送与结束方法 |
+| `StreamingSpeechToTextListener` | 流式识别事件监听器（中间结果、最终结果、错误、完成） |
+| `AbstractStreamingSpeechToTextModel` | 流式模型公共基类（监听器管理、事件安全派发） |
 | `SpeechToTextRequest` | 封装音频源和配置选项 |
 | `SpeechToTextResponse` | 封装识别结果和元数据 |
 | `SpeechToTextOptions` | 配置音频格式、采样率等参数 |
@@ -206,6 +222,99 @@ streamingTts.addListener(new StreamingTextToSpeechListener() {
 
 
 ### 流式处理能力
+
+#### 什么是流式 STT？
+
+流式 STT（Streaming Speech-to-Text）用于边说话边识别文字的实时场景。客户端持续把采集到的 PCM 音频块通过 WebSocket 推送给云端，服务端实时返回当前句子的中间结果，并在句子结束时返回稳定后的最终结果，而无需等待整段录音结束。
+
+#### 核心优势
+
+| 对比项  | 同步 STT            | 流式 STT               |
+| ---- | ----------------- | -------------------- |
+| 首字延迟 | 高（需说完并上传完整音频）   | 低（边说边出字）             |
+| 内存占用 | 高（需缓存完整音频）      | 低（逐块发送）               |
+| 结果形态 | 一次性返回完整文本       | 中间结果可被修正，分句定稿后稳定    |
+| 适用场景 | 短音频、离线转写        | 实时字幕、语音助手             |
+
+#### 与大模型集成的价值
+
+**场景描述**：
+
+语音助手场景中，用户说话的同时界面上先显示实时字幕；停顿后拿到稳定的分句文本，就可以立即提交给大模型，不必等整段话说完。
+
+**流式 STT 解决方案**：
+
+```
+用户说话   → onPartialResult("今天天") → 实时字幕刷新
+继续说话   → onPartialResult("今天天气真不错") → 字幕修正
+停顿       → onResult("今天天气真不错。") → 定稿，提交给大模型
+继续说话   → onResult("明天呢？") → 又一句定稿
+结束说话   → onComplete()
+```
+
+**效果**：
+
+- **低延迟**：用户说话的同时就能看到文字
+- **分句可用**：`onResult` 的文本已经稳定，可直接追加到对话历史
+- **职责清晰**：`onPartialResult` 只用于展示，不进入历史，避免重复文本
+
+#### 流式接口设计
+
+**初始化阶段**：
+
+```java
+streamingStt.init(options);  // 建立 WebSocket 连接
+```
+
+**发送音频**：
+
+```java
+streamingStt.sendAudio(pcmChunk);  // 可多次调用，每次 100~200ms 的 PCM 数据
+```
+
+**接收文本**：
+
+```java
+listener.onPartialResult(response);  // 当前句的实时文本，可能被修正
+listener.onResult(response);         // 一句话的最终文本，稳定不回头
+```
+
+**结束与关闭**：
+
+```java
+streamingStt.finish();  // 结束音频输入，等待尾部结果（默认最长 10 秒）
+streamingStt.close();   // 释放连接资源
+```
+
+**监听器示例**：
+
+```java
+streamingStt.addListener(new StreamingSpeechToTextListener() {
+    @Override
+    public void onPartialResult(SpeechToTextResponse response) {
+        System.out.println("实时: " + response.getResult());  // 覆盖当前行
+    }
+
+    @Override
+    public void onResult(SpeechToTextResponse response) {
+        System.out.println("定稿: " + response.getResult());  // 追加到历史
+    }
+
+    @Override
+    public void onComplete() {
+        System.out.println("识别结束");
+    }
+});
+```
+
+**关键说明**：
+
+- 流式输入通常为 PCM 16bit、单声道（推荐 16kHz），`sendAudio()` 每次发送 100\~200ms 的数据块。
+- `init(options)` 建立会话；`finish()` 会发送结束标志并阻塞等待最终结果（默认最长 10 秒），可调用 `finish(timeoutMillis)` 自定义超时；`close()` 释放资源。
+- `onPartialResult` 返回当前句的实时文本（用于覆盖当前行）；`onResult` 返回一句话的最终文本（用于追加历史）；`onComplete` 表示会话结束。
+- `SpeechToTextOptions` 支持 `enableIntermediateResult`、`enablePunctuation`、`enableItn`、`vadSilenceTime`，厂商特有参数可通过 `Metadata`（`putMetadata`）透传。
+- 阿里云、腾讯云、火山引擎三家实现均支持流式 STT，创建模型与配置的方式见各自的厂商文档：
+  `AliyunStreamingSpeechToTextModel`、`TencentStreamingSpeechToTextModel`、`VolcStreamingSpeechToTextModel`。
 
 #### 什么是流式 TTS？
 
@@ -443,7 +552,7 @@ streamingTts.close();  // 释放资源
 
 - 成熟的 NLS（Natural Language Service）体系
 - 丰富的发音人选择
-- 支持流式 TTS 和 STT
+- 支持流式 TTS 和流式 STT
 - 自动 Token 管理
 
 **适用场景**：
@@ -454,7 +563,7 @@ streamingTts.close();  // 释放资源
 
 **技术栈**：
 
-- SDK：`nls-sdk-tts`、`nls-sdk-common`
+- SDK：`nls-sdk-tts`、`nls-sdk-transcriber`、`nls-sdk-common`
 - 认证：AccessKey + Token
 - 协议：HTTP REST + WebSocket
 
@@ -466,7 +575,7 @@ streamingTts.close();  // 释放资源
 
 - 简洁的三元组认证（AppId + SecretId + SecretKey）
 - 支持情感合成（开心、悲伤、愤怒等）
-- 一句话识别（Flash Recognizer）
+- 一句话识别（Flash Recognizer）+ 实时流式识别（asrv2）
 - 稳定的服务质量
 
 **适用场景**：
@@ -490,6 +599,7 @@ streamingTts.close();  // 释放资源
 - 仅需 API Key，认证最简洁
 - 支持豆包大模型 2.0
 - 支持声音复刻（自定义音色）
+- 支持 SAUC v3 大模型流式识别
 - 高级过滤控制（Markdown、Emoji）
 
 **适用场景**：
@@ -520,9 +630,10 @@ streamingTts.close();  // 释放资源
 
 1. **创建配置类**：继承 `BaseXxxConfig`，添加特定配置项
 2. **实现 STT 模型**：实现 `SpeechToTextModel` 接口
-3. **实现 TTS 模型**：实现 `TextToSpeechModel` 接口
-4. **实现流式 TTS**（可选）：实现 `StreamingTextToSpeechModel` 接口
-5. **编写测试用例**：验证功能正确性
+3. **实现流式 STT**（可选）：继承 `AbstractStreamingSpeechToTextModel`（或实现 `StreamingSpeechToTextModel` 接口）
+4. **实现 TTS 模型**：实现 `TextToSpeechModel` 接口
+5. **实现流式 TTS**（可选）：实现 `StreamingTextToSpeechModel` 接口
+6. **编写测试用例**：验证功能正确性
 
 **示例结构**：
 

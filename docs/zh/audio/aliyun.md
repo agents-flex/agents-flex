@@ -328,6 +328,31 @@ void close() throws IOException
 - ✅ 异常隔离（单个监听器异常不影响其他监听器）
 
 
+#### 7. AliyunStreamingSpeechToTextModel
+
+**位置**：`com.agentsflex.audio.aliyun.AliyunStreamingSpeechToTextModel`
+
+**实现接口**：`StreamingSpeechToTextModel`, `Closeable`
+
+**作用**：阿里云实时语音识别（流式 STT）模型实现，基于 NLS `SpeechTranscriber`。
+
+**构造方法**：
+
+```java
+public AliyunStreamingSpeechToTextModel(AliyunSpeechToTextConfig config)
+```
+
+**主要方法**：
+
+```java
+void addListener(StreamingSpeechToTextListener listener)
+void init(SpeechToTextOptions options)
+void sendAudio(byte[] audioData)
+void finish()
+void close() throws IOException
+```
+
+
 ## 语音识别（STT）
 
 ### STT 快速开始
@@ -363,6 +388,63 @@ public class SimpleSTT {
 }
 ```
 
+
+### 流式 STT（边说边出字）
+
+阿里云流式识别基于 NLS `SpeechTranscriber`（依赖 `nls-sdk-transcriber`），需要先开通实时语音识别服务。
+
+```java
+import com.agentsflex.audio.aliyun.AliyunSpeechToTextConfig;
+import com.agentsflex.audio.aliyun.AliyunStreamingSpeechToTextModel;
+import com.agentsflex.core.audio.stt.*;
+
+AliyunSpeechToTextConfig config = new AliyunSpeechToTextConfig();
+config.setAppKey(System.getenv("ALIYUN_APP_KEY"));
+config.setAccessKeyId(System.getenv("ALIYUN_ACCESS_KEY_ID"));
+config.setAccessKeySecret(System.getenv("ALIYUN_ACCESS_KEY_SECRET"));
+
+AliyunStreamingSpeechToTextModel stt = new AliyunStreamingSpeechToTextModel(config);
+stt.addListener(new StreamingSpeechToTextListener() {
+    @Override
+    public void onPartialResult(SpeechToTextResponse response) {
+        // 当前句实时文本，可随时被修正
+        System.out.println("实时字幕: " + response.getResult());
+    }
+
+    @Override
+    public void onResult(SpeechToTextResponse response) {
+        // 一句话的最终文本
+        System.out.println("定稿: " + response.getResult());
+    }
+
+    @Override
+    public void onError(Throwable throwable) {
+        throwable.printStackTrace();
+    }
+});
+
+SpeechToTextOptions options = new SpeechToTextOptions();
+options.setFormat("pcm");      // 支持 pcm / opus / wav
+options.setSampleRate(16000);  // 支持 8000 / 16000 / 24000 / 48000
+options.setEnableIntermediateResult(true);
+options.setEnablePunctuation(true);
+options.setEnableItn(true);
+
+stt.init(options);
+
+// 持续发送 100~200ms 的 PCM 音频块（16kHz/16bit/单声道下 200ms 约 6400 字节）
+// byte[] pcmChunk = recorder.readChunk();
+// stt.sendAudio(pcmChunk);
+
+stt.finish(); // 结束说话，等待服务端返回最终结果（默认最多 10 秒）
+stt.close();
+```
+
+**说明**：
+
+- `config.endpoint` 会自动转换为对应的 WebSocket 地址（如 `wss://nls-gateway-cn-shanghai.aliyuncs.com/ws/v1`）。
+- Token 在 `init()` 时自动申请；生产环境如需复用 Token，可继承 `BaseAliyunConfig` 重写 `createToken()`。
+- 回调 `SpeechToTextResponse` 的元数据包含：`sentenceIndex`、`beginTime`、`endTime`、`confidence`、`final`。
 
 
 ### STT 高级用法

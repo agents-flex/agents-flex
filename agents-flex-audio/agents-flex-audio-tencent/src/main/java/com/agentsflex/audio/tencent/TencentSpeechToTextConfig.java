@@ -16,4 +16,19 @@
 package com.agentsflex.audio.tencent;
 
 public class TencentSpeechToTextConfig extends BaseTencentConfig {
+
+    private static final String DEFAULT_ENGINE_MODEL = "16k_zh";
+
+    /**
+     * 识别引擎模型，例如 16k_zh、16k_zh_large、16k_en、16k_zh_dialect 等。
+     */
+    private String engineModel = DEFAULT_ENGINE_MODEL;
+
+    public String getEngineModel() {
+        return engineModel;
+    }
+
+    public void setEngineModel(String engineModel) {
+        this.engineModel = engineModel;
+    }
 }

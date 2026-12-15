@@ -243,6 +243,39 @@ public SpeechToTextResponse stt(SpeechToTextRequest request)
 
 
 
+#### 4.1 VolcStreamingSpeechToTextModel
+
+**位置**：`com.agentsflex.audio.volc.VolcStreamingSpeechToTextModel`
+
+**实现接口**：`StreamingSpeechToTextModel`, `Closeable`
+
+**作用**：火山引擎大模型流式语音识别（SAUC v3）模型实现。
+
+**构造方法**：
+
+```java
+public VolcStreamingSpeechToTextModel(VolcStreamingSpeechToTextConfig config)
+```
+
+**主要方法**：
+
+```java
+void addListener(StreamingSpeechToTextListener listener)
+void init(SpeechToTextOptions options)
+void sendAudio(byte[] audioData)
+void finish()
+void close() throws IOException
+String getLogId() // 服务端返回的 X-Tt-Logid，便于排错
+```
+
+**配置类 `VolcStreamingSpeechToTextConfig`**：
+
+- `apiKey`：新版控制台 API Key（必填，或使用旧版 `appKey` + `accessKey`）。
+- `webSocketUrl`：默认 `wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async`。
+- `resourceId`：默认 `volc.bigasr.sauc.duration`。
+- `connectTimeoutMillis`：连接超时，默认 `10000`。
+
+
 ### TTS 相关类
 
 #### 5. VolcTextToSpeechModel
@@ -333,6 +366,63 @@ public class SimpleSTT {
     }
 }
 ```
+
+
+### 流式 STT（边说边出字）
+
+火山引擎流式识别使用 SAUC v3 大模型二进制 WebSocket 协议（默认 `bigmodel_async` 接口），不依赖额外 SDK，仅使用 OkHttp。
+
+```java
+import com.agentsflex.audio.volc.VolcStreamingSpeechToTextConfig;
+import com.agentsflex.audio.volc.VolcStreamingSpeechToTextModel;
+import com.agentsflex.core.audio.stt.*;
+
+VolcStreamingSpeechToTextConfig config = new VolcStreamingSpeechToTextConfig();
+config.setApiKey(System.getenv("VOLC_API_KEY"));
+// 模型 2.0 或并发版可按开通的资源调整：
+// config.setResourceId("volc.seedasr.sauc.duration");
+// config.setWebSocketUrl("wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async");
+
+VolcStreamingSpeechToTextModel stt = new VolcStreamingSpeechToTextModel(config);
+stt.addListener(new StreamingSpeechToTextListener() {
+    @Override
+    public void onPartialResult(SpeechToTextResponse response) {
+        System.out.println("实时字幕: " + response.getResult());
+    }
+
+    @Override
+    public void onResult(SpeechToTextResponse response) {
+        System.out.println("定稿: " + response.getResult());
+    }
+
+    @Override
+    public void onError(Throwable throwable) {
+        throwable.printStackTrace();
+    }
+});
+
+SpeechToTextOptions options = new SpeechToTextOptions();
+options.setFormat("pcm");     // PCM 16bit、16kHz、单声道
+options.setSampleRate(16000);
+options.setEnablePunctuation(true);
+options.setEnableItn(true);
+
+stt.init(options);
+
+// 建议每包 100~200ms（16kHz/16bit/单声道下约 3200~6400 字节）
+// stt.sendAudio(pcmChunk);
+
+stt.finish(); // 发送最后一包并等待最终结果
+stt.close();
+```
+
+**说明**：
+
+- 鉴权：新版控制台设置 `apiKey`（请求头 `X-Api-Key`）；旧版控制台可同时设置 `appKey`（APP ID）和 `accessKey`（Access Token）。
+- `resourceId` 默认 `volc.bigasr.sauc.duration`（1.0 小时版），可选 `volc.bigasr.sauc.concurrent`、`volc.seedasr.sauc.duration`、`volc.seedasr.sauc.concurrent`，需与开通的资源一致。
+- 默认请求 `result_type=single`，每次返回当前分句：`definite=false` 映射为 `onPartialResult`，`definite=true` 映射为 `onResult`；可通过 `options.putMetadata("resultType", "full")` 覆盖。
+- 透传参数：`options.putMetadata("enableDdc", true)`、`enableNonstream`、`language`、`requestParams`（`Map`，直接合并进请求 JSON）。
+- 回调元数据包含：`final`、`definite`、`fullText`、`beginTime`、`endTime`；排错可读取 `stt.getLogId()`。
 
 
 

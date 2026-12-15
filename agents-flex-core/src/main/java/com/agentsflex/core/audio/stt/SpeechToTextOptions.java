@@ -29,6 +29,26 @@ public class SpeechToTextOptions extends Metadata {
      */
     private Integer sampleRate;
 
+    /**
+     * 是否返回中间识别结果（实时文本），默认 true。
+     */
+    private Boolean enableIntermediateResult;
+
+    /**
+     * 是否启用标点符号，默认 true。
+     */
+    private Boolean enablePunctuation;
+
+    /**
+     * 是否启用逆文本规范化（ITN，如数字、日期转换），默认 true。
+     */
+    private Boolean enableItn;
+
+    /**
+     * 静音判停时间（毫秒），为空时使用各服务商默认值。
+     */
+    private Integer vadSilenceTime;
+
     public SpeechToTextOptions() {
     }
 
@@ -48,8 +68,60 @@ public class SpeechToTextOptions extends Metadata {
         return sampleRate;
     }
 
+    public int getSampleRateOrDefault(int defaultValue) {
+        return sampleRate != null ? sampleRate : defaultValue;
+    }
+
     public void setSampleRate(Integer sampleRate) {
         this.sampleRate = sampleRate;
+    }
+
+    public Boolean getEnableIntermediateResult() {
+        return enableIntermediateResult;
+    }
+
+    public boolean getEnableIntermediateResultOrDefault(boolean defaultValue) {
+        return enableIntermediateResult != null ? enableIntermediateResult : defaultValue;
+    }
+
+    public void setEnableIntermediateResult(Boolean enableIntermediateResult) {
+        this.enableIntermediateResult = enableIntermediateResult;
+    }
+
+    public Boolean getEnablePunctuation() {
+        return enablePunctuation;
+    }
+
+    public boolean getEnablePunctuationOrDefault(boolean defaultValue) {
+        return enablePunctuation != null ? enablePunctuation : defaultValue;
+    }
+
+    public void setEnablePunctuation(Boolean enablePunctuation) {
+        this.enablePunctuation = enablePunctuation;
+    }
+
+    public Boolean getEnableItn() {
+        return enableItn;
+    }
+
+    public boolean getEnableItnOrDefault(boolean defaultValue) {
+        return enableItn != null ? enableItn : defaultValue;
+    }
+
+    public void setEnableItn(Boolean enableItn) {
+        this.enableItn = enableItn;
+    }
+
+    public Integer getVadSilenceTime() {
+        return vadSilenceTime;
+    }
+
+    public int getVadSilenceTimeOrDefault(int defaultValue) {
+        return vadSilenceTime != null ? vadSilenceTime : defaultValue;
+    }
+
+    public void setVadSilenceTime(Integer vadSilenceTime) {
+        this.vadSilenceTime = vadSilenceTime;
     }
 
     @Override
@@ -57,6 +129,10 @@ public class SpeechToTextOptions extends Metadata {
         return "SpeechToTextOptions{" +
             "format='" + format + '\'' +
             ", sampleRate=" + sampleRate +
+            ", enableIntermediateResult=" + enableIntermediateResult +
+            ", enablePunctuation=" + enablePunctuation +
+            ", enableItn=" + enableItn +
+            ", vadSilenceTime=" + vadSilenceTime +
             ", metadataMap=" + metadataMap +
             '}';
     }
