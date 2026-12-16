@@ -34,6 +34,11 @@
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp-sse</artifactId>
             <exclusions>
+                <!-- 仅使用 OTLP gRPC 导出器，排除 HTTP sender（其传递的 okhttp-jvm 5.x 会与 okhttp 4.x 冲突） -->
+                <exclusion>
+                    <groupId>io.opentelemetry</groupId>
+                    <artifactId>opentelemetry-exporter-sender-okhttp</artifactId>
+                </exclusion>
                 <exclusion>
                     <groupId>org.jetbrains.kotlin</groupId>
                     <artifactId>kotlin-stdlib-jdk8</artifactId>

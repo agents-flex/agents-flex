@@ -232,11 +232,23 @@
         </dependency>
         <dependency>
             <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-store-cassandra</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-store-chroma</artifactId>
         </dependency>
         <dependency>
             <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-store-clickhouse</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-store-elasticsearch</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-store-infinity</artifactId>
         </dependency>
         <dependency>
             <groupId>com.agentsflex</groupId>
@@ -245,6 +257,10 @@
         <dependency>
             <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-store-milvus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-store-mongodb-atlas</artifactId>
         </dependency>
         <dependency>
             <groupId>com.agentsflex</groupId>
@@ -261,6 +277,10 @@
         <dependency>
             <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-store-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-store-weaviate</artifactId>
         </dependency>
         <!--store end-->
 
