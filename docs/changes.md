@@ -1,5 +1,17 @@
 # Agents-Flex ChangeLog
 
+## v2.3.4 20261217
+- chore: update vector database packaging dependencies
+- docs(readme): simplify Traditional Chinese language label
+- feat(audio): add streaming speech-to-text support for Aliyun, Tencent and Volcano Engine
+- feat(websearch): add Webz.io News Search provider
+- docs: add Traditional Chinese (Taiwan) README
+- fix(core): avoid duplicate OkHttp classes from the OTLP sender
+- fix(mcp): surface text error details and structuredContent in McpTool#invoke
+- fix(websearch): count Context query code points
+- feat(websearch): add Context.dev search provider
+
+
 ## v2.3.3 20261210
 - feat(chat): support the MiniMax M4 thinking protocol
 - feat(image): add MiniMax H3 text-to-image generation

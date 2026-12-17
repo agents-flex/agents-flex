@@ -62,7 +62,7 @@ Agents-Flex 是一套輕量級的 Java AI 應用程式開發框架。你可以�
 - `agents-flex-mcp` 需要 JDK 17 以上版本
 - 使用 Maven 建置專案
 
-專案版本由根目錄 `pom.xml` 的 `revision` 屬性指定，目前為 `2.3.3`。
+專案版本由根目錄 `pom.xml` 的 `revision` 屬性指定，目前為 `2.3.4`。
 
 ## 安裝
 
@@ -72,7 +72,7 @@ Agents-Flex 是一套輕量級的 Java AI 應用程式開發框架。你可以�
 <dependency>
     <groupId>com.agentsflex</groupId>
     <artifactId>agents-flex-bom</artifactId>
-    <version>2.3.3</version>
+    <version>2.3.4</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ Spring Boot 專案可使用下列 Starter。
 <dependency>
     <groupId>com.agentsflex</groupId>
     <artifactId>agents-flex-spring-boot-starter</artifactId>
-    <version>2.3.3</version>
+    <version>2.3.4</version>
 </dependency>
 ```
 
@@ -92,13 +92,13 @@ Spring Boot 專案可使用下列 Starter。
 <dependency>
     <groupId>com.agentsflex</groupId>
     <artifactId>agents-flex-chat-openai</artifactId>
-    <version>2.3.3</version>
+    <version>2.3.4</version>
 </dependency>
 
 <dependency>
     <groupId>com.agentsflex</groupId>
     <artifactId>agents-flex-store-redis</artifactId>
-    <version>2.3.3</version>
+    <version>2.3.4</version>
 </dependency>
 ```
 
