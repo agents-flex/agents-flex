@@ -17,11 +17,16 @@ package com.agentsflex.core.audio.stt;
 
 import com.agentsflex.core.util.Metadata;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 public class SpeechToTextResponse extends Metadata {
 
     private boolean success = true;
     private String message;
     private String result;
+    private List<SpeechToTextSegment> segments = new ArrayList<>();
 
     public static SpeechToTextResponse of(String result) {
         SpeechToTextResponse response = new SpeechToTextResponse();
@@ -53,6 +58,35 @@ public class SpeechToTextResponse extends Metadata {
         this.result = result;
     }
 
+    /**
+     * Returns the structured recognition segments.
+     *
+     * @return an unmodifiable snapshot of the segments
+     */
+    public List<SpeechToTextSegment> getSegments() {
+        return Collections.unmodifiableList(new ArrayList<>(segments));
+    }
+
+    /**
+     * Replaces the structured recognition segments.
+     *
+     * @param segments the segments, or {@code null} to clear them
+     */
+    public void setSegments(List<SpeechToTextSegment> segments) {
+        this.segments = segments == null ? new ArrayList<>() : new ArrayList<>(segments);
+    }
+
+    /**
+     * Adds one structured recognition segment.
+     *
+     * @param segment the segment to add
+     */
+    public void addSegment(SpeechToTextSegment segment) {
+        if (segment != null) {
+            segments.add(segment);
+        }
+    }
+
     public void addResult(String result) {
         if (this.result == null) {
             this.result = result;
@@ -67,6 +101,7 @@ public class SpeechToTextResponse extends Metadata {
             "success=" + success +
             ", message='" + message + '\'' +
             ", result='" + result + '\'' +
+            ", segments=" + segments +
             ", metadataMap=" + metadataMap +
             '}';
     }
