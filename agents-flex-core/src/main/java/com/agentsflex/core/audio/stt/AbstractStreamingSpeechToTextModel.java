@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 流式语音识别模型的公共基类，负责监听器管理与安全的事件派发。
@@ -32,8 +32,7 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     protected final List<StreamingSpeechToTextListener> listeners = new CopyOnWriteArrayList<>();
     protected volatile SpeechToTextOptions options;
 
-    private final AtomicBoolean started = new AtomicBoolean(false);
-    private final AtomicBoolean completed = new AtomicBoolean(false);
+    private final AtomicReference<SessionState> state = new AtomicReference<>(SessionState.NEW);
 
     @Override
     public void addListener(StreamingSpeechToTextListener listener) {
@@ -47,15 +46,15 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     }
 
     protected boolean isStarted() {
-        return started.get();
+        return state.get() == SessionState.STARTED;
     }
 
     protected boolean isCompleted() {
-        return completed.get();
+        return state.get() == SessionState.COMPLETED;
     }
 
     protected void fireOnStart() {
-        if (!started.compareAndSet(false, true)) {
+        if (!state.compareAndSet(SessionState.NEW, SessionState.STARTED)) {
             return;
         }
         for (StreamingSpeechToTextListener listener : listeners) {
@@ -68,6 +67,10 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     }
 
     protected void fireOnPartialResult(SpeechToTextResponse response) {
+        if (state.get() != SessionState.STARTED || response == null) {
+            return;
+        }
+        response.setResultType(SpeechToTextResultType.PARTIAL);
         for (StreamingSpeechToTextListener listener : listeners) {
             try {
                 listener.onPartialResult(response);
@@ -78,6 +81,10 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     }
 
     protected void fireOnResult(SpeechToTextResponse response) {
+        if (state.get() != SessionState.STARTED || response == null) {
+            return;
+        }
+        response.setResultType(SpeechToTextResultType.FINAL);
         for (StreamingSpeechToTextListener listener : listeners) {
             try {
                 listener.onResult(response);
@@ -88,6 +95,9 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     }
 
     protected void fireOnError(Throwable throwable) {
+        if (!transitionToFailed()) {
+            return;
+        }
         for (StreamingSpeechToTextListener listener : listeners) {
             try {
                 listener.onError(throwable);
@@ -98,7 +108,9 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
     }
 
     protected void fireOnComplete() {
-        if (!completed.compareAndSet(false, true)) {
+        SessionState current = state.get();
+        if ((current != SessionState.STARTED && current != SessionState.NEW)
+            || !state.compareAndSet(current, SessionState.COMPLETED)) {
             return;
         }
         for (StreamingSpeechToTextListener listener : listeners) {
@@ -108,5 +120,24 @@ public abstract class AbstractStreamingSpeechToTextModel implements StreamingSpe
                 log.error(e.toString(), e);
             }
         }
+    }
+
+    private boolean transitionToFailed() {
+        while (true) {
+            SessionState current = state.get();
+            if (current == SessionState.COMPLETED || current == SessionState.FAILED) {
+                return false;
+            }
+            if (state.compareAndSet(current, SessionState.FAILED)) {
+                return true;
+            }
+        }
+    }
+
+    private enum SessionState {
+        NEW,
+        STARTED,
+        COMPLETED,
+        FAILED
     }
 }

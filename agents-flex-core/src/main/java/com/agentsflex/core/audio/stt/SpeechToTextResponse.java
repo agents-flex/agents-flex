@@ -27,6 +27,7 @@ public class SpeechToTextResponse extends Metadata {
     private String message;
     private String result;
     private List<SpeechToTextSegment> segments = new ArrayList<>();
+    private SpeechToTextResultType resultType = SpeechToTextResultType.FINAL;
 
     public static SpeechToTextResponse of(String result) {
         SpeechToTextResponse response = new SpeechToTextResponse();
@@ -87,6 +88,14 @@ public class SpeechToTextResponse extends Metadata {
         }
     }
 
+    public SpeechToTextResultType getResultType() {
+        return resultType;
+    }
+
+    public void setResultType(SpeechToTextResultType resultType) {
+        this.resultType = resultType;
+    }
+
     public void addResult(String result) {
         if (this.result == null) {
             this.result = result;
@@ -102,6 +111,7 @@ public class SpeechToTextResponse extends Metadata {
             ", message='" + message + '\'' +
             ", result='" + result + '\'' +
             ", segments=" + segments +
+            ", resultType=" + resultType +
             ", metadataMap=" + metadataMap +
             '}';
     }

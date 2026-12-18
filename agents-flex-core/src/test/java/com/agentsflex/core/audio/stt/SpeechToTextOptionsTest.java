@@ -71,12 +71,12 @@ public class SpeechToTextOptionsTest {
 
             @Override
             public void onPartialResult(SpeechToTextResponse response) {
-                events.add("partial:" + response.getResult());
+                events.add("partial:" + response.getResult() + ":" + response.getResultType());
             }
 
             @Override
             public void onResult(SpeechToTextResponse response) {
-                events.add("result:" + response.getResult());
+                events.add("result:" + response.getResult() + ":" + response.getResultType());
             }
 
             @Override
@@ -95,9 +95,42 @@ public class SpeechToTextOptionsTest {
         model.emitPartial("你好");
         model.emitResult("你好。");
         model.emitComplete();
+        model.emitPartial("late partial");
+        model.emitResult("late final");
+        model.emitError("late error");
         model.emitComplete();
 
-        Assert.assertEquals(Arrays.asList("start", "partial:你好", "result:你好。", "complete"), events);
+        Assert.assertEquals(Arrays.asList(
+            "start",
+            "partial:你好:PARTIAL",
+            "result:你好。:FINAL",
+            "complete"
+        ), events);
+    }
+
+    @Test
+    public void errorIsTerminalAndDeliveredOnce() {
+        TestStreamingModel model = new TestStreamingModel();
+        List<String> events = new ArrayList<>();
+        model.addListener(new StreamingSpeechToTextListener() {
+            @Override
+            public void onError(Throwable throwable) {
+                events.add("error:" + throwable.getMessage());
+            }
+
+            @Override
+            public void onComplete() {
+                events.add("complete");
+            }
+        });
+
+        model.emitStart();
+        model.emitError("failure");
+        model.emitError("duplicate failure");
+        model.emitResult("late final");
+        model.emitComplete();
+
+        Assert.assertEquals(Arrays.asList("error:failure"), events);
     }
 
     private static class TestStreamingModel extends AbstractStreamingSpeechToTextModel {
@@ -115,6 +148,10 @@ public class SpeechToTextOptionsTest {
 
         void emitComplete() {
             fireOnComplete();
+        }
+
+        void emitError(String message) {
+            fireOnError(new RuntimeException(message));
         }
 
         @Override

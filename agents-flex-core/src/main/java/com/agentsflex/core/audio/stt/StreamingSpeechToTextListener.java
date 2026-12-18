@@ -24,13 +24,13 @@ public interface StreamingSpeechToTextListener {
     }
 
     /**
-     * 中间识别结果。
+     * 中间识别结果。响应的 {@link SpeechToTextResponse#getResultType()} 为 {@link SpeechToTextResultType#PARTIAL}。
      */
     default void onPartialResult(SpeechToTextResponse response) {
     }
 
     /**
-     * 一句话的最终识别结果。
+     * 已确认的识别结果片段。响应的 {@link SpeechToTextResponse#getResultType()} 为 {@link SpeechToTextResultType#FINAL}。
      */
     default void onResult(SpeechToTextResponse response) {
     }
