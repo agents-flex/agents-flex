@@ -16,10 +16,16 @@
 package com.agentsflex.core.audio.stt;
 
 /**
- * Describes whether a speech recognition response is provisional or final.
+ * 描述语音识别响应属于中间结果还是已确认的最终结果。
  */
 public enum SpeechToTextResultType {
 
+    /**
+     * 可继续变化的中间识别文本。
+     */
     PARTIAL,
+    /**
+     * 服务商已确认的最终识别文本。
+     */
     FINAL
 }

@@ -22,8 +22,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * 语音识别响应结构测试，检查片段列表、转写快照和兼容行为。
+ */
 public class SpeechToTextResponseTest {
 
+    /**
+    * 验证结构化片段能保存时间、说话人和置信度，且不会改写结果文本。
+    */
     @Test
     public void storesStructuredSegmentsWithoutChangingTranscript() {
         SpeechToTextResponse response = SpeechToTextResponse.of("Hello world.");
@@ -45,6 +51,9 @@ public class SpeechToTextResponseTest {
         Assert.assertEquals(Double.valueOf(0.98), response.getSegments().get(0).getConfidence());
     }
 
+    /**
+    * 验证片段列表采用复制语义、对外不可修改，并忽略空片段。
+    */
     @Test
     public void copiesSegmentListAndIgnoresNullSegments() {
         SpeechToTextResponse response = new SpeechToTextResponse();
@@ -65,6 +74,9 @@ public class SpeechToTextResponseTest {
         }
     }
 
+    /**
+    * 验证连续追加识别文本仍会拼接，并可作为转写回退值。
+    */
     @Test
     public void preservesExistingAddResultConcatenationBehavior() {
         SpeechToTextResponse response = new SpeechToTextResponse();
@@ -75,6 +87,9 @@ public class SpeechToTextResponseTest {
         Assert.assertEquals("Hello world.", response.getTranscript());
     }
 
+    /**
+    * 验证本次事件文本与完整转写快照可以分别保存。
+    */
     @Test
     public void distinguishesEventTextFromCompleteTranscriptSnapshot() {
         SpeechToTextResponse response = SpeechToTextResponse.of("new words");

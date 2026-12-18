@@ -37,30 +37,54 @@ import java.util.UUID;
  * 文档：https://www.volcengine.com/docs/6561/1631584?lang=zh
  */
 public class VolcSpeechToTextModel implements SpeechToTextModel {
+    /**
+     * 服务商认证信息和识别配置，供请求构造及会话初始化使用。
+     */
     private VolcSpeechToTextConfig config;
+    /**
+     * 用于发送 HTTP 请求的 OkHttp 客户端，可由调用方替换。
+     */
     private OkHttpClient okHttpClient;
 
+    /**
+     * 使用火山引擎配置创建非流式识别适配器，并初始化默认 HTTP 客户端。
+     */
     public VolcSpeechToTextModel(VolcSpeechToTextConfig config) {
         this.config = config;
         this.okHttpClient = OkHttpClientUtil.buildDefaultClient();
     }
 
+    /**
+     * 返回当前服务商配置，供调用方检查或复用。
+     */
     public VolcSpeechToTextConfig getConfig() {
         return config;
     }
 
+    /**
+     * 替换服务商配置，后续请求将使用传入的配置。
+     */
     public void setConfig(VolcSpeechToTextConfig config) {
         this.config = config;
     }
 
+    /**
+     * 返回当前 HTTP 客户端。
+     */
     public OkHttpClient getOkHttpClient() {
         return okHttpClient;
     }
 
+    /**
+     * 设置 HTTP 客户端，使后续请求使用调用方配置的网络客户端。
+     */
     public void setOkHttpClient(OkHttpClient okHttpClient) {
         this.okHttpClient = okHttpClient;
     }
 
+    /**
+     * 执行一次非流式语音识别，并将服务商响应转换为统一响应结构。
+     */
     @Override
     public SpeechToTextResponse stt(SpeechToTextRequest request) {
 
@@ -135,6 +159,9 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
         return response;
     }
 
+    /**
+     * 构造火山引擎非流式识别参数，并按需启用说话人信息和模型版本。
+     */
     static Map<String, Object> requestOptions(boolean enableSpeakerDiarization) {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("model_name", "bigmodel");
@@ -146,6 +173,9 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
         return options;
     }
 
+    /**
+     * 从结果主字段或扩展字段中读取火山引擎返回的说话人标识。
+     */
     static String speakerId(JSONObject utterance) {
         String speakerId = utterance.getString("speaker_id");
         if (speakerId == null && utterance.getJSONObject("additions") != null) {
@@ -154,6 +184,9 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
         return speakerId;
     }
 
+    /**
+     * 将服务商返回的数值转换为 Long；值不是数字时返回空值，避免错误解释缺失时间。
+     */
     private static Long asLong(Object value) {
         return value instanceof Number ? ((Number) value).longValue() : null;
     }

@@ -43,26 +43,71 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 火山引擎 Realtime 流式语音识别模型。
+ * 火山引擎实时语音识别适配器，负责协议交互、结果去重和会话生命周期管理。
  */
 public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTextModel {
 
+    /**
+     * 本类日志记录器，用于输出实时识别过程的诊断信息。
+     */
     private static final Logger log = LoggerFactory.getLogger(VolcStreamingSpeechToTextModel.class);
+    /**
+     * 发送队列操作的最长等待时长，单位为毫秒。
+     */
     private static final long SEND_QUEUE_TIMEOUT_MILLIS = 30_000L;
 
+    /**
+     * 火山引擎实时识别连接及认证配置。
+     */
     private final VolcStreamingSpeechToTextConfig config;
+    /**
+     * 用于建立 WebSocket 连接的 HTTP 客户端。
+     */
     private final OkHttpClient okHttpClient;
+    /**
+     * 会话结束标记，用于防止重复执行结束操作。
+     */
     private final AtomicBoolean finished = new AtomicBoolean(false);
+    /**
+     * 已派发最终片段的去重键集合。
+     */
     private final Set<String> emittedFinalKeys = ConcurrentHashMap.newKeySet();
+    /**
+     * 各识别片段最新中间文本的缓存，用于过滤重复更新。
+     */
     private final ConcurrentHashMap<String, String> partialTexts = new ConcurrentHashMap<>();
 
+    /**
+     * 当前实时识别连接。
+     */
     private volatile WebSocket webSocket;
+    /**
+     * 等待 WebSocket 握手完成的同步信号。
+     */
     private volatile CountDownLatch openLatch;
+    /**
+     * 等待服务端确认会话创建的同步信号。
+     */
     private volatile CountDownLatch createdLatch;
+    /**
+     * 等待服务端完成识别的同步信号。
+     */
     private volatile CountDownLatch completeLatch;
+    /**
+     * WebSocket 建连阶段记录的异常。
+     */
     private volatile Throwable openError;
+    /**
+     * 实时会话阶段记录的异常。
+     */
     private volatile Throwable sessionError;
+    /**
+     * 当前 WebSocket 是否已成功连接。
+     */
     private volatile boolean connected;
+    /**
+     * 服务端返回的请求日志标识，供故障定位使用。
+     */
     private volatile String logId;
 
     public VolcStreamingSpeechToTextModel(VolcStreamingSpeechToTextConfig config) {
@@ -74,14 +119,23 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         this.okHttpClient = okHttpClient != null ? okHttpClient : OkHttpClientUtil.buildDefaultClient();
     }
 
+    /**
+     * 返回当前火山引擎实时识别配置。
+     */
     public VolcStreamingSpeechToTextConfig getConfig() {
         return config;
     }
 
+    /**
+     * 返回当前会话的服务端日志标识，用于定位请求记录。
+     */
     public String getLogId() {
         return logId;
     }
 
+    /**
+     * 建立火山引擎实时识别连接并发送会话创建参数。
+     */
     @Override
     public synchronized void init(SpeechToTextOptions options) {
         if (webSocket != null) {
@@ -108,6 +162,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
             .addHeader("X-Api-Key", config.getApiKey())
             .build();
         webSocket = okHttpClient.newWebSocket(request, new WebSocketListener() {
+            /**
+             * WebSocket 握手成功后记录连接状态并唤醒初始化等待。
+             */
             @Override
             public void onOpen(WebSocket socket, Response response) {
                 logId = response.header("X-Tt-Logid");
@@ -116,15 +173,27 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
                 openLatch.countDown();
             }
 
+            /**
+             * 解析服务端文本事件并转发到实时识别事件处理流程。
+             */
+
             @Override
             public void onMessage(WebSocket socket, String text) {
                 handleTextMessage(text);
             }
 
+            /**
+             * 解析服务端文本事件并转发到实时识别事件处理流程。
+             */
+
             @Override
             public void onMessage(WebSocket socket, ByteString bytes) {
                 failSession(new IOException("Unexpected binary message from Volcengine Realtime ASR"));
             }
+
+            /**
+             * 收到服务端关闭通知时记录关闭状态并处理相应等待。
+             */
 
             @Override
             public void onClosing(WebSocket socket, int code, String reason) {
@@ -135,6 +204,10 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
                 socket.close(code, reason);
             }
 
+            /**
+             * WebSocket 关闭后更新连接状态并检查会话是否完成。
+             */
+
             @Override
             public void onClosed(WebSocket socket, int code, String reason) {
                 connected = false;
@@ -143,6 +216,10 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
                         + code + " " + reason));
                 }
             }
+
+            /**
+             * 记录 WebSocket 连接或传输错误，并将会话切换为失败状态。
+             */
 
             @Override
             public void onFailure(WebSocket socket, Throwable throwable, Response response) {
@@ -174,6 +251,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 检查火山引擎流式识别选项是否满足协议支持的格式和采样率要求。
+     */
     static void validateOptions(SpeechToTextOptions options) {
         String format = options.getFormatOrDefault("pcm");
         if (!"pcm".equalsIgnoreCase(format)) {
@@ -186,6 +266,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 根据识别选项构造火山引擎实时会话创建事件及服务端参数。
+     */
     static JSONObject buildSessionCreate(SpeechToTextOptions options) {
         SpeechToTextOptions speechOptions = options != null ? options : new SpeechToTextOptions();
         JSONObject format = new JSONObject();
@@ -228,12 +311,18 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         return create;
     }
 
+    /**
+     * 在指定时限内等待连接或会话信号，超时后抛出带操作信息的异常。
+     */
     private void await(CountDownLatch latch, long timeoutMillis, String operation) throws InterruptedException {
         if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
             throw new RuntimeException("Timeout " + operation + " after " + timeoutMillis + "ms");
         }
     }
 
+    /**
+     * 检查异步回调记录的会话错误，并在同步操作中重新抛出。
+     */
     private void rethrowSessionError() {
         Throwable error = sessionError;
         if (error != null) {
@@ -241,6 +330,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 将一段 PCM 音频编码为协议消息并发送到实时识别会话。
+     */
     @Override
     public void sendAudio(byte[] audioData) {
         if (audioData == null || audioData.length == 0) {
@@ -261,12 +353,18 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 在发送音频前惰性初始化会话，避免重复创建连接。
+     */
     private synchronized void ensureInitialized() {
         if (webSocket == null) {
             init(new SpeechToTextOptions());
         }
     }
 
+    /**
+     * 向火山引擎 WebSocket 会话发送协议事件。
+     */
     private synchronized void sendEvent(JSONObject event) {
         WebSocket socket = webSocket;
         if (socket == null || !connected) {
@@ -293,6 +391,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 解析服务端文本消息，并按事件类型派发中间结果、最终结果或错误。
+     */
     private void handleTextMessage(String text) {
         try {
             JSONObject event = JSON.parseObject(text);
@@ -336,7 +437,11 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 过滤重复的临时文本，并将变化内容转换为统一中间响应。
+     */
     private void dispatchPartial(JSONObject event) {
+        // 相同片段的中间文本可能重复到达，仅在文本发生变化时通知监听器。
         if (!options.getEnableIntermediateResultOrDefault(true)) {
             return;
         }
@@ -363,7 +468,11 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         fireOnPartialResult(response);
     }
 
+    /**
+     * 处理服务端完成事件、清理中间文本缓存并派发最终片段。
+     */
     private void dispatchCompleted(JSONObject event) {
+        // 最终事件到达后清理该片段的中间文本缓存，避免残留状态占用会话。
         String transcript = event.getString("transcript");
         String itemId = event.getString("item_id");
         if (itemId != null) {
@@ -383,7 +492,11 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 将服务端最终片段映射为统一响应，并抑制重复结果。
+     */
     private void emitFinal(String text, String fullText, String itemId, JSONObject segment) {
+        // 最终片段按稳定键去重，避免服务端重发事件导致重复回调。
         if (text == null || text.trim().isEmpty()) {
             return;
         }
@@ -396,6 +509,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         fireOnResult(buildResponse(text, fullText, itemId, segment));
     }
 
+    /**
+     * 构造火山引擎识别响应，映射文本快照、片段时间和说话人信息。
+     */
     static SpeechToTextResponse buildResponse(String text, String fullText, String itemId, JSONObject segment) {
         SpeechToTextResponse response = SpeechToTextResponse.of(text);
         response.setTranscript(fullText);
@@ -425,14 +541,23 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         return response;
     }
 
+    /**
+     * 将服务端数值转换为 Long；值不可转换时返回空值。
+     */
     private static Long asLong(Object value) {
         return value instanceof Number ? ((Number) value).longValue() : null;
     }
 
+    /**
+     * 将服务端数值转换为 Double；值不可转换时返回空值。
+     */
     private static Double asDouble(Object value) {
         return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
 
+    /**
+     * 记录会话失败原因、唤醒等待操作并通知监听器。
+     */
     private void failSession(Throwable error) {
         if (sessionError == null) {
             sessionError = error;
@@ -455,6 +580,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 发送结束信号并等待服务端返回最终识别结果或超时。
+     */
     @Override
     public void finish(long timeoutMillis) {
         if (!finished.compareAndSet(false, true)) {
@@ -479,6 +607,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 关闭实时识别连接并释放会话资源。
+     */
     @Override
     public void close() throws IOException {
         finished.set(true);
@@ -497,6 +628,9 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
+    /**
+     * 尽力关闭 WebSocket 并释放资源，忽略清理阶段的异常。
+     */
     private void closeSocketQuietly() {
         WebSocket socket = webSocket;
         webSocket = null;

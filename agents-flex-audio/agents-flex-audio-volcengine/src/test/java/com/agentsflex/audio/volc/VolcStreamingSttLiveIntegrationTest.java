@@ -5,6 +5,7 @@ import com.agentsflex.core.audio.stt.SpeechToTextResponse;
 import com.agentsflex.core.audio.stt.SpeechToTextResultType;
 import com.agentsflex.core.audio.stt.StreamingSpeechToTextListener;
 import com.agentsflex.core.audio.stt.StreamingSpeechToTextModel;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,11 +16,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.Assume;
 import org.junit.Test;
 
+/**
+ * 火山引擎流式识别真实服务集成测试，验证真实录音的结构化识别结果。
+ */
 public class VolcStreamingSttLiveIntegrationTest {
 
+    /**
+     * 使用会议录音执行火山引擎流式识别，并核对最终片段及说话人标识。
+     */
     @Test
     public void transcribesMeetingRecordingAndReportsSpeakerIds() throws Exception {
         Assume.assumeTrue(Boolean.getBoolean("agentsflex.live-stt"));
@@ -42,16 +50,25 @@ public class VolcStreamingSttLiveIntegrationTest {
 
         try (VolcStreamingSpeechToTextModel model = new VolcStreamingSpeechToTextModel(config)) {
             model.addListener(new StreamingSpeechToTextListener() {
+                /**
+                 * 识别连接就绪后释放启动等待，使测试可以开始后续音频发送。
+                 */
                 @Override
                 public void onStart() {
                     started.countDown();
                 }
 
+                /**
+                 * 接收中间识别响应，并校验其类型和片段字段符合约定。
+                 */
                 @Override
                 public void onPartialResult(SpeechToTextResponse response) {
                     validateResponse(response, SpeechToTextResultType.PARTIAL, contractViolations);
                 }
 
+                /**
+                 * 接收已确认的识别响应，校验结构并累计最终结果统计。
+                 */
                 @Override
                 public void onResult(SpeechToTextResponse response) {
                     validateResponse(response, SpeechToTextResultType.FINAL, contractViolations);
@@ -62,11 +79,17 @@ public class VolcStreamingSttLiveIntegrationTest {
                     addSpeakerId(response, speakerIds);
                 }
 
+                /**
+                 * 记录服务端已完成本次流式识别。
+                 */
                 @Override
                 public void onComplete() {
                     completed.set(true);
                 }
 
+                /**
+                 * 保存首次异步识别错误，并唤醒等待启动的测试线程。
+                 */
                 @Override
                 public void onError(Throwable throwable) {
                     failure.compareAndSet(null, throwable);

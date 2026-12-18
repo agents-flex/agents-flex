@@ -26,21 +26,39 @@ import com.tencent.asr.service.FlashRecognizer;
 
 import java.util.List;
 
+/**
+ * 腾讯云非流式语音识别适配器，负责请求识别并映射句子、时间和说话人信息。
+ */
 public class TencentSpeechToTextModel implements SpeechToTextModel {
+    /**
+     * 服务商认证信息和识别配置，供请求构造及会话初始化使用。
+     */
     private TencentSpeechToTextConfig config;
 
+    /**
+     * 使用腾讯云认证和识别配置创建非流式识别适配器。
+     */
     public TencentSpeechToTextModel(TencentSpeechToTextConfig config) {
         this.config = config;
     }
 
+    /**
+     * 返回当前服务商配置，供调用方检查或复用。
+     */
     public TencentSpeechToTextConfig getConfig() {
         return config;
     }
 
+    /**
+     * 替换服务商配置，后续请求将使用传入的配置。
+     */
     public void setConfig(TencentSpeechToTextConfig config) {
         this.config = config;
     }
 
+    /**
+     * 执行一次非流式语音识别，并将服务商响应转换为统一响应结构。
+     */
     @Override
     public SpeechToTextResponse stt(SpeechToTextRequest request) {
         SpeechToTextResponse response = new SpeechToTextResponse();
@@ -69,6 +87,7 @@ public class TencentSpeechToTextModel implements SpeechToTextModel {
                 response.addResult(flashRecognitionResult.getText());
                 if (flashRecognitionResult.getSentenceList() != null
                     && !flashRecognitionResult.getSentenceList().isEmpty()) {
+                    // 有句子明细时保留服务商提供的时间和说话人字段。
                     int sentenceIndex = 0;
                     for (FlashRecognitionResponse.FlashRecognitionSentence sentence
                         : flashRecognitionResult.getSentenceList()) {
@@ -84,6 +103,7 @@ public class TencentSpeechToTextModel implements SpeechToTextModel {
                         response.addSegment(segment);
                     }
                 } else if (flashRecognitionResult.getText() != null) {
+                    // 无句子明细时回退为单个整体文本片段，维持响应结构一致。
                     response.addSegment(new SpeechToTextSegment(flashRecognitionResult.getText()));
                 }
                 response.setTranscript(response.getResult());

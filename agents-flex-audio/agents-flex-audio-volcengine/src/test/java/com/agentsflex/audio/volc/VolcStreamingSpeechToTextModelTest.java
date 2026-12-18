@@ -22,8 +22,14 @@ import com.alibaba.fastjson2.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
 
+/**
+ * 火山引擎流式识别单元测试，验证实时协议参数和识别事件映射。
+ */
 public class VolcStreamingSpeechToTextModelTest {
 
+    /**
+     * 验证默认会话创建请求采用实时语音识别协议和默认参数。
+     */
     @Test
     public void testDefaultSessionCreateUsesRealtimeProtocol() {
         JSONObject request = VolcStreamingSpeechToTextModel.buildSessionCreate(new SpeechToTextOptions());
@@ -43,6 +49,9 @@ public class VolcStreamingSpeechToTextModelTest {
         Assert.assertTrue(request.getJSONObject("extension").getJSONObject("request").isEmpty());
     }
 
+    /**
+     * 验证会话创建请求会按识别选项设置说话人区分及相关参数。
+     */
     @Test
     public void testSessionCreateEnablesSpeakerSeparationAndOptions() {
         SpeechToTextOptions options = new SpeechToTextOptions();
@@ -61,6 +70,9 @@ public class VolcStreamingSpeechToTextModelTest {
             .getBooleanValue("enable_speaker_info"));
     }
 
+    /**
+     * 验证服务端完成的说话人片段会映射为统一响应和元数据。
+     */
     @Test
     public void testCompletedSpeakerSegmentMapsToResponseMetadata() {
         JSONObject segment = JSON.parseObject("{\"text\":\"hello\",\"speaker\":\"2\","
@@ -84,6 +96,9 @@ public class VolcStreamingSpeechToTextModelTest {
         Assert.assertEquals(20, ((Number) response.getMetadata("endTime")).intValue());
     }
 
+    /**
+     * 验证实时识别配置的默认值及非法参数校验。
+     */
     @Test
     public void testConfigDefaultsAndValidation() {
         VolcStreamingSpeechToTextConfig config = new VolcStreamingSpeechToTextConfig();
@@ -105,6 +120,9 @@ public class VolcStreamingSpeechToTextModelTest {
         }
     }
 
+    /**
+     * 验证缺少 API 密钥时初始化会明确失败。
+     */
     @Test
     public void testInitRequiresApiKey() throws Exception {
         VolcStreamingSpeechToTextConfig config = new VolcStreamingSpeechToTextConfig();
@@ -119,6 +137,9 @@ public class VolcStreamingSpeechToTextModelTest {
         }
     }
 
+    /**
+     * 验证流式识别会拒绝当前协议不支持的非 PCM 音频。
+     */
     @Test
     public void testRejectsNonPcmStreamingInput() {
         SpeechToTextOptions options = new SpeechToTextOptions();

@@ -5,8 +5,14 @@ import org.junit.Test;
 
 import java.util.Map;
 
+/**
+ * 火山引擎非流式识别请求测试，验证说话人区分选项的请求映射。
+ */
 public class VolcSpeechToTextModelTest {
 
+    /**
+     * 验证启用说话人区分时，请求使用会议场景对应的服务模型参数。
+     */
     @Test
     public void diarizationUsesTheMeetingSpeakerModel() {
         Map<String, Object> options = VolcSpeechToTextModel.requestOptions(true);
@@ -17,6 +23,9 @@ public class VolcSpeechToTextModelTest {
         Assert.assertEquals("300", options.get("ssd_version"));
     }
 
+    /**
+     * 验证未启用说话人区分时，请求不会附带专用说话人分离参数。
+     */
     @Test
     public void diarizationModelIsOmittedWhenNotRequested() {
         Map<String, Object> options = VolcSpeechToTextModel.requestOptions(false);

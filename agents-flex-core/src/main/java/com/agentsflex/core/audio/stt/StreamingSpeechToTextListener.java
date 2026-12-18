@@ -15,6 +15,9 @@
  */
 package com.agentsflex.core.audio.stt;
 
+/**
+ * 流式语音识别事件监听器，接收会话状态、识别结果和错误通知。
+ */
 public interface StreamingSpeechToTextListener {
 
     /**

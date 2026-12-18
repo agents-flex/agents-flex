@@ -16,8 +16,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Assume;
 import org.junit.Test;
 
+/**
+ * 阿里云流式识别真实服务集成测试，验证真实录音转写和结构化最终结果。
+ */
 public class AliyunStreamingSttLiveIntegrationTest {
 
+    /**
+    * 使用真实录音执行阿里云流式识别，并核对最终片段、识别文本和会话完成事件。
+    */
     @Test
     public void transcribesRealRecordingIntoStructuredSegments() throws Exception {
         Assume.assumeTrue(Boolean.getBoolean("agentsflex.live-stt"));
@@ -45,16 +51,25 @@ public class AliyunStreamingSttLiveIntegrationTest {
 
         try (AliyunStreamingSpeechToTextModel model = new AliyunStreamingSpeechToTextModel(config)) {
             model.addListener(new StreamingSpeechToTextListener() {
+                /**
+                 * 识别连接就绪后释放启动等待，使测试可以开始后续音频发送。
+                 */
                 @Override
                 public void onStart() {
                     started.countDown();
                 }
 
+                /**
+                 * 接收中间识别响应，并校验其类型和片段字段符合约定。
+                 */
                 @Override
                 public void onPartialResult(SpeechToTextResponse response) {
                     validateResponse(response, SpeechToTextResultType.PARTIAL, contractViolations);
                 }
 
+                /**
+                 * 接收已确认的识别响应，校验结构并累计最终结果统计。
+                 */
                 @Override
                 public void onResult(SpeechToTextResponse response) {
                     validateResponse(response, SpeechToTextResultType.FINAL, contractViolations);
@@ -65,11 +80,17 @@ public class AliyunStreamingSttLiveIntegrationTest {
                     }
                 }
 
+                /**
+                 * 记录服务端已完成本次流式识别。
+                 */
                 @Override
                 public void onComplete() {
                     completed.set(true);
                 }
 
+                /**
+                 * 保存首次异步识别错误，并唤醒等待启动的测试线程。
+                 */
                 @Override
                 public void onError(Throwable throwable) {
                     failure.compareAndSet(null, throwable);
@@ -100,6 +121,9 @@ public class AliyunStreamingSttLiveIntegrationTest {
             finalResults.get(), structuredSegments.get(), recognizedCharacters.get());
     }
 
+    /**
+     * 读取 WAV 文件并移除 PCM 文件头，返回可直接发送的原始音频字节。
+     */
     private byte[] readPcmPayload(Path path) throws IOException {
         byte[] wav = Files.readAllBytes(path);
         if (wav.length < 44 || wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F'
@@ -109,6 +133,9 @@ public class AliyunStreamingSttLiveIntegrationTest {
         return Arrays.copyOfRange(wav, 44, wav.length);
     }
 
+    /**
+     * 按录音时长分块发送 PCM，模拟实时输入节奏。
+     */
     private void sendAtRealtimeRate(AliyunStreamingSpeechToTextModel model, byte[] pcm)
         throws InterruptedException {
         int chunkBytes = 3200;
@@ -119,12 +146,18 @@ public class AliyunStreamingSttLiveIntegrationTest {
         }
     }
 
+    /**
+     * 将异步回调记录的异常转换为测试失败，避免识别错误被静默忽略。
+     */
     private void rethrow(Throwable failure) {
         if (failure != null) {
             throw new AssertionError("Aliyun streaming STT failed", failure);
         }
     }
 
+    /**
+     * 检查响应类型、片段文本和时间范围，并统计违反响应约定的情况。
+     */
     private void validateResponse(
         SpeechToTextResponse response,
         SpeechToTextResultType expectedType,

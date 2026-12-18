@@ -31,32 +31,58 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 阿里云非流式语音识别适配器，负责提交音频并将识别结果转换为统一响应。
+ */
 public class AliyunSpeechToTextModel implements SpeechToTextModel {
+    /**
+     * 本类日志记录器，用于输出识别请求或会话处理中的诊断信息。
+     */
     private static final Logger log = LoggerFactory.getLogger(AliyunSpeechToTextModel.class);
+    /**
+     * 服务商认证信息和识别配置，供请求构造及会话初始化使用。
+     */
     private AliyunSpeechToTextConfig config;
+    /**
+     * 用于发送 HTTP 请求的 OkHttp 客户端，可由调用方替换。
+     */
     private OkHttpClient okHttpClient;
 
+    /**
+     * 使用阿里云配置创建非流式识别适配器，并初始化默认 HTTP 客户端。
+     */
     public AliyunSpeechToTextModel(AliyunSpeechToTextConfig config) {
         this.config = config;
         this.okHttpClient = OkHttpClientUtil.buildDefaultClient();
     }
-
+    /**
+     * 返回当前服务商配置，供调用方检查或复用。
+     */
     public AliyunSpeechToTextConfig getConfig() {
         return config;
     }
-
+    /**
+     * 替换服务商配置，后续请求将使用传入的配置。
+     */
     public void setConfig(AliyunSpeechToTextConfig config) {
         this.config = config;
     }
-
+    /**
+     * 返回当前 HTTP 客户端。
+     */
     public OkHttpClient getOkHttpClient() {
         return okHttpClient;
     }
-
+    /**
+     * 设置 HTTP 客户端，使后续请求使用调用方配置的网络客户端。
+     */
     public void setOkHttpClient(OkHttpClient okHttpClient) {
         this.okHttpClient = okHttpClient;
     }
 
+    /**
+     * 执行一次非流式语音识别，并将服务商响应转换为统一响应结构。
+     */
     @Override
     public SpeechToTextResponse stt(SpeechToTextRequest request) {
 
@@ -115,6 +141,7 @@ public class AliyunSpeechToTextModel implements SpeechToTextModel {
                 for (Object sentence : sentences) {
                     JSONObject json = (JSONObject) sentence;
                     String textString = json.getString("text");
+                    // 同步维护累计文本和结构化句子信息，时间字段转换为统一的毫秒值。
                     response.addResult(textString);
                     SpeechToTextSegment segment = new SpeechToTextSegment(textString);
                     segment.setStartTimeMs(asLong(json.get("begin_time")));
@@ -131,11 +158,15 @@ public class AliyunSpeechToTextModel implements SpeechToTextModel {
 
         return response;
     }
-
+    /**
+     * 将服务商返回的数值转换为 Long；值不是数字时返回空值，避免错误解释缺失时间。
+     */
     private Long asLong(Object value) {
         return value instanceof Number ? ((Number) value).longValue() : null;
     }
-
+    /**
+     * 将服务商返回的数值转换为 Double；值不是数字时返回空值。
+     */
     private Double asDouble(Object value) {
         return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
