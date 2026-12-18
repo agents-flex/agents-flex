@@ -21,6 +21,8 @@ import com.agentsflex.audio.volc.protocol.MsgTypeFlagBits;
 import com.agentsflex.audio.volc.protocol.SerializationBits;
 import com.agentsflex.audio.volc.protocol.Message;
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
+import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.alibaba.fastjson2.JSON;
 import com.agentsflex.core.util.Maps;
 import org.junit.Assert;
 import org.junit.Test;
@@ -51,6 +53,7 @@ public class VolcStreamingSpeechToTextModelTest {
         Assert.assertEquals(true, request.get("enable_itn"));
         Assert.assertEquals(true, request.get("enable_punc"));
         Assert.assertEquals(false, request.get("enable_ddc"));
+        Assert.assertEquals(false, request.get("enable_speaker_info"));
         Assert.assertEquals(true, request.get("show_utterances"));
         Assert.assertEquals(false, request.get("enable_nonstream"));
         Assert.assertEquals("single", request.get("result_type"));
@@ -63,6 +66,7 @@ public class VolcStreamingSpeechToTextModelTest {
         options.setSampleRate(16000);
         options.setEnablePunctuation(false);
         options.setEnableItn(false);
+        options.setEnableSpeakerDiarization(true);
         options.putMetadata("language", "zh-CN");
         options.putMetadata("enableDdc", true);
         options.putMetadata("enableNonstream", true);
@@ -80,9 +84,25 @@ public class VolcStreamingSpeechToTextModelTest {
         Assert.assertEquals(false, request.get("enable_itn"));
         Assert.assertEquals(false, request.get("enable_punc"));
         Assert.assertEquals(true, request.get("enable_ddc"));
+        Assert.assertEquals(true, request.get("enable_speaker_info"));
         Assert.assertEquals(true, request.get("enable_nonstream"));
         Assert.assertEquals("full", request.get("result_type"));
         Assert.assertEquals(800, request.get("end_window_size"));
+    }
+
+    @Test
+    public void testSpeakerDiarizationRequestAndResponseMetadata() {
+        SpeechToTextOptions options = new SpeechToTextOptions();
+        options.setEnableSpeakerDiarization(true);
+        Map request = (Map) VolcStreamingSpeechToTextModel.buildRequestPayload(options, "uid-speaker").get("request");
+        Assert.assertEquals(true, request.get("enable_speaker_info"));
+
+        SpeechToTextResponse response = VolcStreamingSpeechToTextModel.buildResponse("hello", "hello",
+            JSON.parseObject("{\"text\":\"hello\",\"start_time\":10,\"end_time\":20,"
+                + "\"speaker_id\":\"2\"}"), true);
+        Assert.assertEquals("2", response.getMetadata("speakerId"));
+        Assert.assertEquals(10L, response.getMetadata("beginTime"));
+        Assert.assertEquals(20L, response.getMetadata("endTime"));
     }
 
     @Test

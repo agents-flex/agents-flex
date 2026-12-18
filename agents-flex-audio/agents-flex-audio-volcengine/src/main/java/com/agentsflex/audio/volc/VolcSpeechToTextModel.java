@@ -82,7 +82,9 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
 
         Maps maps = Maps.of("user", Maps.of("uid", UUID.randomUUID().toString()))
             .set("audio", audioInfo)
-            .set("request", Maps.of("model_name", "bigmodel"));
+            .set("request", Maps.of("model_name", "bigmodel")
+                .set("show_utterances", true)
+                .set("enable_speaker_info", request.getOptions().getEnableSpeakerDiarizationOrDefault(false)));
 
         RequestBody body = RequestBody.create(maps.toJSON(), MediaType.parse("application/json"));
         Request okHttpRequest = builder.method("POST", body).build();
@@ -101,20 +103,36 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
                 }
                 String bodyString = responseBody.string();
                 JSONObject obj = JSON.parseObject(bodyString);
-                JSONArray sentences = obj.getJSONObject("result")
-                    .getJSONArray("utterances");
+                JSONArray sentences = obj.getJSONObject("result").getJSONArray("utterances");
+                java.util.List<Map<String, Object>> utterances = new java.util.ArrayList<>();
 
                 for (Object sentence : sentences) {
                     JSONObject json = (JSONObject) sentence;
                     String textString = json.getString("text");
                     response.addResult(textString);
+                    Map<String, Object> utterance = new HashMap<>();
+                    utterance.put("text", textString);
+                    utterance.put("startTime", json.get("start_time"));
+                    utterance.put("endTime", json.get("end_time"));
+                    String speakerId = speakerId(json);
+                    utterance.put("speakerId", speakerId);
+                    utterances.add(utterance);
                 }
+                response.putMetadata("utterances", utterances);
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
 
         return response;
+    }
+
+    static String speakerId(JSONObject utterance) {
+        String speakerId = utterance.getString("speaker_id");
+        if (speakerId == null && utterance.getJSONObject("additions") != null) {
+            speakerId = utterance.getJSONObject("additions").getString("speaker");
+        }
+        return speakerId;
     }
 
 

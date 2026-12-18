@@ -242,6 +242,7 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
             .set("enable_itn", options.getEnableItnOrDefault(true))
             .set("enable_punc", options.getEnablePunctuationOrDefault(true))
             .set("enable_ddc", options.getMetadata("enableDdc", Boolean.class, false))
+            .set("enable_speaker_info", options.getEnableSpeakerDiarizationOrDefault(false))
             .set("show_utterances", true)
             .set("enable_nonstream", options.getMetadata("enableNonstream", Boolean.class, false))
             // single: 每次只返回当前分句，便于映射为 partial / final 回调
@@ -437,7 +438,7 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
-    private SpeechToTextResponse buildResponse(String text, String fullText, JSONObject utterance, boolean definite) {
+    static SpeechToTextResponse buildResponse(String text, String fullText, JSONObject utterance, boolean definite) {
         SpeechToTextResponse response = new SpeechToTextResponse();
         response.setResult(text);
         response.putMetadata("final", definite);
@@ -445,7 +446,19 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         response.putMetadata("fullText", fullText);
         response.putMetadata("beginTime", utterance.getLong("start_time"));
         response.putMetadata("endTime", utterance.getLong("end_time"));
+        String speakerId = speakerId(utterance);
+        if (speakerId != null && !speakerId.isBlank()) {
+            response.putMetadata("speakerId", speakerId);
+        }
         return response;
+    }
+
+    static String speakerId(JSONObject utterance) {
+        String speakerId = utterance.getString("speaker_id");
+        if (speakerId == null && utterance.getJSONObject("additions") != null) {
+            speakerId = utterance.getJSONObject("additions").getString("speaker");
+        }
+        return speakerId;
     }
 
     @Override

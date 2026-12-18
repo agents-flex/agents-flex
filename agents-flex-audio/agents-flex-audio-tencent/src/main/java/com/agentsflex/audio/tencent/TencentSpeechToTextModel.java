@@ -54,7 +54,7 @@ public class TencentSpeechToTextModel implements SpeechToTextModel {
             String.class, config.getEngineModel()));
         recognitionRequest.setFirstChannelOnly(1);
         recognitionRequest.setVoiceFormat(request.getOptions().getFormatOrDefault(request.guessAudioFormat()));
-        recognitionRequest.setSpeakerDiarization(0);
+        recognitionRequest.setSpeakerDiarization(request.getOptions().getEnableSpeakerDiarizationOrDefault(false) ? 1 : 0);
         recognitionRequest.setFilterDirty(0);
         recognitionRequest.setFilterModal(0);
         recognitionRequest.setFilterPunc(0);

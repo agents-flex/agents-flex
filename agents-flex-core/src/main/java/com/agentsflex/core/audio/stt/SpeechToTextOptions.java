@@ -48,6 +48,10 @@ public class SpeechToTextOptions extends Metadata {
      * 静音判停时间（毫秒），为空时使用各服务商默认值。
      */
     private Integer vadSilenceTime;
+    /**
+     * Whether to identify anonymous speaker turns when the provider supports diarization.
+     */
+    private Boolean enableSpeakerDiarization;
 
     public SpeechToTextOptions() {
     }
@@ -122,6 +126,18 @@ public class SpeechToTextOptions extends Metadata {
 
     public void setVadSilenceTime(Integer vadSilenceTime) {
         this.vadSilenceTime = vadSilenceTime;
+    }
+
+    public Boolean getEnableSpeakerDiarization() {
+        return enableSpeakerDiarization;
+    }
+
+    public boolean getEnableSpeakerDiarizationOrDefault(boolean defaultValue) {
+        return enableSpeakerDiarization != null ? enableSpeakerDiarization : defaultValue;
+    }
+
+    public void setEnableSpeakerDiarization(Boolean enableSpeakerDiarization) {
+        this.enableSpeakerDiarization = enableSpeakerDiarization;
     }
 
     @Override
