@@ -2,6 +2,7 @@ package com.agentsflex.audio.volc;
 
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextResultType;
 import com.agentsflex.core.audio.stt.StreamingSpeechToTextListener;
 import com.agentsflex.core.audio.stt.StreamingSpeechToTextModel;
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Assume;
@@ -31,6 +33,8 @@ public class VolcStreamingSttLiveIntegrationTest {
         AtomicInteger finalResults = new AtomicInteger();
         AtomicInteger structuredSegments = new AtomicInteger();
         AtomicInteger recognizedCharacters = new AtomicInteger();
+        AtomicInteger contractViolations = new AtomicInteger();
+        AtomicBoolean completed = new AtomicBoolean();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch started = new CountDownLatch(1);
         VolcStreamingSpeechToTextConfig config = new VolcStreamingSpeechToTextConfig();
@@ -44,12 +48,23 @@ public class VolcStreamingSttLiveIntegrationTest {
                 }
 
                 @Override
+                public void onPartialResult(SpeechToTextResponse response) {
+                    validateResponse(response, SpeechToTextResultType.PARTIAL, contractViolations);
+                }
+
+                @Override
                 public void onResult(SpeechToTextResponse response) {
+                    validateResponse(response, SpeechToTextResultType.FINAL, contractViolations);
                     finalResults.incrementAndGet();
                     if (response.getResult() != null)
                         recognizedCharacters.addAndGet(response.getResult().length());
                     structuredSegments.addAndGet(response.getSegments().size());
                     addSpeakerId(response, speakerIds);
+                }
+
+                @Override
+                public void onComplete() {
+                    completed.set(true);
                 }
 
                 @Override
@@ -76,6 +91,8 @@ public class VolcStreamingSttLiveIntegrationTest {
             throw new AssertionError("Volcengine streaming STT returned no final transcript");
         if (speakerIds.isEmpty())
             throw new AssertionError("Volcengine Realtime STT returned no speaker IDs");
+        if (contractViolations.get() > 0 || !completed.get())
+            throw new AssertionError("Volcengine streaming STT violated the typed response or completion contract");
         System.out.printf("VOLC_STREAM finalResults=%d structuredSegments=%d recognizedCharacters=%d speakerIds=%s%n",
             finalResults.get(), structuredSegments.get(), recognizedCharacters.get(), speakerIds);
     }
@@ -112,5 +129,20 @@ public class VolcStreamingSttLiveIntegrationTest {
     static void rethrow(Throwable failure) {
         if (failure != null)
             throw new AssertionError("Volcengine streaming STT failed", failure);
+    }
+
+    static void validateResponse(
+        SpeechToTextResponse response,
+        SpeechToTextResultType expectedType,
+        AtomicInteger contractViolations) {
+        if (response.getResultType() != expectedType)
+            contractViolations.incrementAndGet();
+        for (com.agentsflex.core.audio.stt.SpeechToTextSegment segment : response.getSegments()) {
+            if (segment.getText() == null || segment.getText().trim().isEmpty())
+                contractViolations.incrementAndGet();
+            if (segment.getStartTimeMs() != null && segment.getEndTimeMs() != null
+                && segment.getEndTimeMs() < segment.getStartTimeMs())
+                contractViolations.incrementAndGet();
+        }
     }
 }

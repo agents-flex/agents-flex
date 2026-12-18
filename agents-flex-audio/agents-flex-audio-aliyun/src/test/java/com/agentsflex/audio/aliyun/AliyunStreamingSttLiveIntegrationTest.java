@@ -2,6 +2,7 @@ package com.agentsflex.audio.aliyun;
 
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextResultType;
 import com.agentsflex.core.audio.stt.StreamingSpeechToTextListener;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Assume;
@@ -32,6 +34,8 @@ public class AliyunStreamingSttLiveIntegrationTest {
         AtomicInteger finalResults = new AtomicInteger();
         AtomicInteger structuredSegments = new AtomicInteger();
         AtomicInteger recognizedCharacters = new AtomicInteger();
+        AtomicInteger contractViolations = new AtomicInteger();
+        AtomicBoolean completed = new AtomicBoolean();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch started = new CountDownLatch(1);
         AliyunSpeechToTextConfig config = new AliyunSpeechToTextConfig();
@@ -47,12 +51,23 @@ public class AliyunStreamingSttLiveIntegrationTest {
                 }
 
                 @Override
+                public void onPartialResult(SpeechToTextResponse response) {
+                    validateResponse(response, SpeechToTextResultType.PARTIAL, contractViolations);
+                }
+
+                @Override
                 public void onResult(SpeechToTextResponse response) {
+                    validateResponse(response, SpeechToTextResultType.FINAL, contractViolations);
                     finalResults.incrementAndGet();
                     structuredSegments.addAndGet(response.getSegments().size());
                     if (response.getResult() != null) {
                         recognizedCharacters.addAndGet(response.getResult().length());
                     }
+                }
+
+                @Override
+                public void onComplete() {
+                    completed.set(true);
                 }
 
                 @Override
@@ -77,6 +92,9 @@ public class AliyunStreamingSttLiveIntegrationTest {
 
         if (finalResults.get() == 0 || structuredSegments.get() == 0 || recognizedCharacters.get() == 0) {
             throw new AssertionError("Aliyun streaming STT returned no structured final transcript");
+        }
+        if (contractViolations.get() > 0 || !completed.get()) {
+            throw new AssertionError("Aliyun streaming STT violated the typed response or completion contract");
         }
         System.out.printf("ALIYUN_STREAM finalResults=%d structuredSegments=%d recognizedCharacters=%d%n",
             finalResults.get(), structuredSegments.get(), recognizedCharacters.get());
@@ -104,6 +122,24 @@ public class AliyunStreamingSttLiveIntegrationTest {
     private void rethrow(Throwable failure) {
         if (failure != null) {
             throw new AssertionError("Aliyun streaming STT failed", failure);
+        }
+    }
+
+    private void validateResponse(
+        SpeechToTextResponse response,
+        SpeechToTextResultType expectedType,
+        AtomicInteger contractViolations) {
+        if (response.getResultType() != expectedType) {
+            contractViolations.incrementAndGet();
+        }
+        for (com.agentsflex.core.audio.stt.SpeechToTextSegment segment : response.getSegments()) {
+            if (segment.getText() == null || segment.getText().trim().isEmpty()) {
+                contractViolations.incrementAndGet();
+            }
+            if (segment.getStartTimeMs() != null && segment.getEndTimeMs() != null
+                && segment.getEndTimeMs() < segment.getStartTimeMs()) {
+                contractViolations.incrementAndGet();
+            }
         }
     }
 }
