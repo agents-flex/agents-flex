@@ -415,7 +415,9 @@ stt.close();
 - `TencentSpeechToTextConfig.engineModel` 默认 `16k_zh`，同步 STT / 流式 STT 都会使用；单次请求可通过
   `options.putMetadata("engineModel", "16k_zh_large")` 覆盖。
 - 其他厂商参数可通过 `options.putMetadata(...)` 透传：`hotwordList`、`hotWordId`、`customizationId`、`maxSpeakTime`。
-- 回调 `SpeechToTextResponse` 的元数据包含：`sentenceIndex`、`beginTime`、`endTime`、`sliceType`、`final`。
+- `response.getResult()` 是本次回调文本，`getResultType()` 明确表示 `PARTIAL` 或 `FINAL`。
+- `response.getSegments()` 提供文本、起止毫秒和服务端说话人 ID。SDK 未返回的字段保持为空。
+- `sentenceIndex`、`beginTime`、`endTime`、`sliceType`、`final` metadata 暂时保留供现有调用方过渡使用；新代码优先读取类型化字段。
 
 
 

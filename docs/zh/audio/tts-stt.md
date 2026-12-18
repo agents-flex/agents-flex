@@ -312,6 +312,9 @@ streamingStt.addListener(new StreamingSpeechToTextListener() {
 - 流式输入通常为 PCM 16bit、单声道（推荐 16kHz），`sendAudio()` 每次发送 100\~200ms 的数据块。
 - `init(options)` 建立会话；`finish()` 会发送结束标志并阻塞等待最终结果（默认最长 10 秒），可调用 `finish(timeoutMillis)` 自定义超时；`close()` 释放资源。
 - `onPartialResult` 返回当前句的实时文本（用于覆盖当前行）；`onResult` 返回一句话的最终文本（用于追加历史）；`onComplete` 表示会话结束。
+- `SpeechToTextResponse.resultType` 为 `PARTIAL` 或 `FINAL`，与对应回调一致。`result` 是本次回调的文本，`transcript` 在服务商提供完整快照时保存完整文本，否则回退为 `result`。
+- `SpeechToTextResponse.segments` 提供类型化片段，每段包含 `text`、`startTimeMs`、`endTimeMs`、`speakerId`、`confidence` 和可选 `id`。服务商没有返回的字段保持为空；时间单位统一为毫秒。
+- 完整识别结果的 `segments` 通常包含完整转写分段。流式回调的 `segments` 表示本次回调关联的片段，不代表整个会话的历史累计列表。
 - `SpeechToTextOptions` 支持 `enableIntermediateResult`、`enablePunctuation`、`enableItn`、`vadSilenceTime`，厂商特有参数可通过 `Metadata`（`putMetadata`）透传。
 - 阿里云、腾讯云、火山引擎三家实现均支持流式 STT，创建模型与配置的方式见各自的厂商文档：
   `AliyunStreamingSpeechToTextModel`、`TencentStreamingSpeechToTextModel`、`VolcStreamingSpeechToTextModel`。

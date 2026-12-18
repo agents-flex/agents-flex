@@ -444,7 +444,9 @@ stt.close();
 
 - `config.endpoint` 会自动转换为对应的 WebSocket 地址（如 `wss://nls-gateway-cn-shanghai.aliyuncs.com/ws/v1`）。
 - Token 在 `init()` 时自动申请；生产环境如需复用 Token，可继承 `BaseAliyunConfig` 重写 `createToken()`。
-- 回调 `SpeechToTextResponse` 的元数据包含：`sentenceIndex`、`beginTime`、`endTime`、`confidence`、`final`。
+- `response.getResult()` 是本次回调文本，`getResultType()` 明确表示 `PARTIAL` 或 `FINAL`。
+- `response.getSegments()` 提供文本、起止毫秒和置信度。此适配器使用的 NLS 实时转写事件不提供说话人 ID，因此 `speakerId` 保持为空。
+- `sentenceIndex`、`beginTime`、`endTime`、`confidence`、`final` metadata 暂时保留供现有调用方过渡使用；新代码优先读取类型化字段。
 
 
 ### STT 高级用法

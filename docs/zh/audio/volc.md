@@ -417,7 +417,9 @@ stt.close();
 - 会话使用 `session.create` 初始化，结束时发送 `session.close` 并等待服务端 `session.closed`。
 - 模型默认 `seed-asr-realtime-2.0`，识别档位默认 `high`，可用 `options.putMetadata("modelName", "...")` 和 `options.putMetadata("delay", "medium")` 覆盖。
 - `options.setEnableSpeakerDiarization(true)` 会在请求中启用 `enable_speaker_info`。定稿结果按服务端返回的说话人片段拆分回调。
-- 回调元数据包含：`final`、`fullText`、`itemId`、`beginTime`、`endTime` 和可选的 `speakerId`；排错可读取 `stt.getLogId()`。
+- `response.getResult()` 是本次回调文本；`getTranscript()` 是服务端提供的完整文本快照。
+- `response.getSegments()` 返回结构化片段，可读取 `getStartTimeMs()`、`getEndTimeMs()` 和 `getSpeakerId()`。时间单位为毫秒，说话人编号是匿名 ID。
+- `final`、`fullText`、`itemId`、`beginTime`、`endTime`、`speakerId` 仍保留在 metadata 中供现有调用方过渡使用；新代码优先读取类型化字段。排错可读取 `stt.getLogId()`。
 
 
 
