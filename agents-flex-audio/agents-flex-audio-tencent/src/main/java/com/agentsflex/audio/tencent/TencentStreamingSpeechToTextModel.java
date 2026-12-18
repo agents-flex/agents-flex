@@ -30,8 +30,10 @@ import com.tencent.core.ws.Credential;
 import com.tencent.core.ws.SpeechClient;
 
 import java.io.IOException;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -43,6 +45,7 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
     private SpeechClient speechClient;
     private SpeechRecognizer speechRecognizer;
     private final AtomicBoolean finished = new AtomicBoolean(false);
+    private final Set<Integer> finalizedSentenceIds = ConcurrentHashMap.newKeySet();
 
     public TencentStreamingSpeechToTextModel(TencentSpeechToTextConfig config) {
         this.config = config;
@@ -98,7 +101,7 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
 
                 @Override
                 public void onMessage(SpeechRecognizerResponse response) {
-                    // 其他消息，忽略
+                    dispatchSentenceResults(response);
                 }
             });
             speechRecognizer.start();
@@ -117,13 +120,20 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
         // 实时流为 PCM 原始音频
         request.setVoiceFormat(1);
         request.setVoiceId(UUID.randomUUID().toString());
-        request.setInputSampleRate(options.getSampleRateOrDefault(16000));
+        int sampleRate = options.getSampleRateOrDefault(16000);
+        if (sampleRate == 8000) {
+            request.setInputSampleRate(sampleRate);
+        }
         request.setNeedVad(1);
         request.setFilterDirty(0);
         request.setFilterModal(0);
         request.setFilterPunc(options.getEnablePunctuationOrDefault(true) ? 0 : 1);
         request.setConvertNumMode(options.getEnableItnOrDefault(true) ? 1 : 0);
         request.setWordInfo(1);
+        request.setSpeakerDiarization(options.getEnableSpeakerDiarizationOrDefault(false) ? 1 : 0);
+        if (options.getEnableSpeakerDiarizationOrDefault(false)) {
+            request.setResultMod(1);
+        }
 
         if (options.getVadSilenceTime() != null) {
             request.setVadSilenceTime(options.getVadSilenceTime());
@@ -165,12 +175,50 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
             result.putMetadata("endTime", sdkResult.getEndTime());
             result.putMetadata("sliceType", sdkResult.getSliceType());
         }
+        if (response.getSentences() != null) {
+            List<SentenceItem> sentences = response.getSentences().getSentenceList();
+            if (sentences != null && sentences.size() == 1 && sentences.get(0).getSpeakerId() != null) {
+                result.putMetadata("speakerId", sentences.get(0).getSpeakerId());
+            }
+        }
         result.putMetadata("final", sentenceEnd);
 
         if (sentenceEnd) {
             fireOnResult(result);
         } else {
             fireOnPartialResult(result);
+        }
+    }
+
+    private void dispatchSentenceResults(SpeechRecognizerResponse response) {
+        if (response.getSentences() == null || response.getSentences().getSentenceList() == null) {
+            return;
+        }
+        for (SentenceItem sentence : response.getSentences().getSentenceList()) {
+            if (sentence == null || StringUtil.noText(sentence.getSentence())) {
+                continue;
+            }
+            boolean sentenceEnd = Integer.valueOf(1).equals(sentence.getSentenceType());
+            if (!sentenceEnd && !options.getEnableIntermediateResultOrDefault(true)) {
+                continue;
+            }
+            Integer sentenceId = sentence.getSentenceId();
+            if (sentenceEnd && sentenceId != null && !finalizedSentenceIds.add(sentenceId)) {
+                continue;
+            }
+
+            SpeechToTextResponse result = new SpeechToTextResponse();
+            result.setResult(sentence.getSentence());
+            result.putMetadata("sentenceIndex", sentenceId);
+            result.putMetadata("beginTime", sentence.getStartTime());
+            result.putMetadata("endTime", sentence.getEndTime());
+            result.putMetadata("speakerId", sentence.getSpeakerId());
+            result.putMetadata("final", sentenceEnd);
+            if (sentenceEnd) {
+                fireOnResult(result);
+            } else {
+                fireOnPartialResult(result);
+            }
         }
     }
 

@@ -15,16 +15,10 @@
  */
 package com.agentsflex.audio.volc;
 
-import com.agentsflex.audio.volc.protocol.CompressionBits;
-import com.agentsflex.audio.volc.protocol.MsgType;
-import com.agentsflex.audio.volc.protocol.MsgTypeFlagBits;
-import com.agentsflex.audio.volc.protocol.SerializationBits;
-import com.agentsflex.audio.volc.protocol.Message;
 import com.agentsflex.core.audio.stt.AbstractStreamingSpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
 import com.agentsflex.core.model.client.OkHttpClientUtil;
-import com.agentsflex.core.util.Maps;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -37,45 +31,38 @@ import okio.ByteString;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.Base64;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 /**
- * 火山引擎大模型流式语音识别模型。
- * 文档：<a href="https://www.volcengine.com/docs/6561/1354869">...</a>
+ * 火山引擎 Realtime 流式语音识别模型。
  */
 public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTextModel {
 
     private static final Logger log = LoggerFactory.getLogger(VolcStreamingSpeechToTextModel.class);
+    private static final long SEND_QUEUE_TIMEOUT_MILLIS = 30_000L;
 
     private final VolcStreamingSpeechToTextConfig config;
     private final OkHttpClient okHttpClient;
-    private final String connectId = UUID.randomUUID().toString();
-    private final AtomicInteger sequence = new AtomicInteger(0);
     private final AtomicBoolean finished = new AtomicBoolean(false);
     private final Set<String> emittedFinalKeys = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<String, String> partialTexts = new ConcurrentHashMap<>();
 
     private volatile WebSocket webSocket;
+    private volatile CountDownLatch openLatch;
+    private volatile CountDownLatch createdLatch;
     private volatile CountDownLatch completeLatch;
     private volatile Throwable openError;
+    private volatile Throwable sessionError;
     private volatile boolean connected;
     private volatile String logId;
-    private volatile String lastPartialText;
-    private volatile String lastFinalText;
 
     public VolcStreamingSpeechToTextModel(VolcStreamingSpeechToTextConfig config) {
         this(config, null);
@@ -99,164 +86,158 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         if (webSocket != null) {
             return;
         }
-        if (!hasText(config.getApiKey()) && (!hasText(config.getAppKey()) || !hasText(config.getAccessKey()))) {
-            throw new IllegalArgumentException("Volcengine streaming STT requires apiKey, or appKey with accessKey.");
+        if (config == null || config.getApiKey() == null || config.getApiKey().trim().isEmpty()) {
+            throw new IllegalArgumentException("Volcengine Realtime STT requires apiKey.");
         }
 
         this.options = options != null ? options : new SpeechToTextOptions();
-        this.lastPartialText = null;
-        this.lastFinalText = null;
-        this.emittedFinalKeys.clear();
+        validateOptions(this.options);
+        finished.set(false);
+        emittedFinalKeys.clear();
+        partialTexts.clear();
+        sessionError = null;
+        openError = null;
+        connected = false;
+        openLatch = new CountDownLatch(1);
+        createdLatch = new CountDownLatch(1);
+        completeLatch = new CountDownLatch(1);
 
-        final CountDownLatch oLatch = new CountDownLatch(1);
-        final CountDownLatch cLatch = new CountDownLatch(1);
-        this.completeLatch = cLatch;
-        this.openError = null;
-        this.connected = false;
-
-        Request.Builder requestBuilder = new Request.Builder().url(config.getWebSocketUrl());
-        Map<String, String> headers = buildHeaders();
-        for (Map.Entry<String, String> entry : headers.entrySet()) {
-            requestBuilder.addHeader(entry.getKey(), entry.getValue());
-        }
-
-        webSocket = okHttpClient.newWebSocket(requestBuilder.build(), new WebSocketListener() {
+        Request request = new Request.Builder()
+            .url(config.getWebSocketUrl())
+            .addHeader("X-Api-Key", config.getApiKey())
+            .build();
+        webSocket = okHttpClient.newWebSocket(request, new WebSocketListener() {
             @Override
-            public void onOpen(WebSocket ws, Response response) {
+            public void onOpen(WebSocket socket, Response response) {
                 logId = response.header("X-Tt-Logid");
-                log.debug("Volcengine ASR WebSocket connected, logId={}", logId);
                 connected = true;
-                oLatch.countDown();
+                log.debug("Volcengine Realtime ASR WebSocket connected, logId={}", logId);
+                openLatch.countDown();
             }
 
             @Override
-            public void onMessage(WebSocket ws, String text) {
-                log.warn("Received unexpected text message from Volcengine ASR: {}", text);
+            public void onMessage(WebSocket socket, String text) {
+                handleTextMessage(text);
             }
 
             @Override
-            public void onMessage(WebSocket ws, ByteString bytes) {
-                handleBinaryMessage(bytes.toByteArray());
+            public void onMessage(WebSocket socket, ByteString bytes) {
+                failSession(new IOException("Unexpected binary message from Volcengine Realtime ASR"));
             }
 
             @Override
-            public void onClosing(WebSocket ws, int code, String reason) {
-                ws.close(1000, null);
-            }
-
-            @Override
-            public void onClosed(WebSocket ws, int code, String reason) {
-                if (isStarted()) {
-                    fireOnComplete();
+            public void onClosing(WebSocket socket, int code, String reason) {
+                if (!isCompleted() && completeLatch.getCount() > 0) {
+                    failSession(new IOException("Realtime WebSocket closed before session.closed: "
+                        + code + " " + reason));
                 }
-                cLatch.countDown();
+                socket.close(code, reason);
             }
 
             @Override
-            public void onFailure(WebSocket ws, Throwable t, Response response) {
-                openError = t;
-                oLatch.countDown();
-                if (isStarted()) {
-                    fireOnError(t);
-                    fireOnComplete();
+            public void onClosed(WebSocket socket, int code, String reason) {
+                connected = false;
+                if (!isCompleted() && completeLatch.getCount() > 0) {
+                    failSession(new IOException("Realtime WebSocket ended before session.closed: "
+                        + code + " " + reason));
                 }
-                cLatch.countDown();
+            }
+
+            @Override
+            public void onFailure(WebSocket socket, Throwable throwable, Response response) {
+                connected = false;
+                openError = throwable;
+                openLatch.countDown();
+                failSession(throwable);
             }
         });
 
         try {
-            boolean opened = oLatch.await(config.getConnectTimeoutMillis(), TimeUnit.MILLISECONDS);
-            if (!opened) {
-                throw new RuntimeException("Timeout connecting to Volcengine ASR after "
-                    + config.getConnectTimeoutMillis() + "ms");
-            }
+            await(openLatch, config.getConnectTimeoutMillis(), "connecting to Volcengine Realtime ASR");
             if (!connected) {
-                throw new RuntimeException("Failed to connect to Volcengine ASR", openError);
+                throw new RuntimeException("Failed to connect to Volcengine Realtime ASR", openError);
             }
-            sendFullClientRequest();
-            fireOnStart();
+            sendEvent(buildSessionCreate(this.options));
+            await(createdLatch, config.getConnectTimeoutMillis(), "creating Volcengine Realtime ASR session");
+            rethrowSessionError();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             fireOnError(e);
             closeSocketQuietly();
-            throw new RuntimeException("Interrupted while connecting to Volcengine ASR", e);
+            throw new RuntimeException("Interrupted while connecting to Volcengine Realtime ASR", e);
         } catch (Exception e) {
             fireOnError(e);
             closeSocketQuietly();
             throw e instanceof RuntimeException ? (RuntimeException) e
-                : new RuntimeException("Failed to start Volcengine streaming speech recognition", e);
+                : new RuntimeException("Failed to start Volcengine Realtime speech recognition", e);
         }
     }
 
-    private boolean hasText(String value) {
-        return value != null && !value.trim().isEmpty();
+    static void validateOptions(SpeechToTextOptions options) {
+        String format = options.getFormatOrDefault("pcm");
+        if (!"pcm".equalsIgnoreCase(format)) {
+            throw new IllegalArgumentException("Volcengine Realtime streaming input must be PCM16LE.");
+        }
+        int sampleRate = options.getSampleRateOrDefault(16000);
+        if (sampleRate != 8000 && sampleRate != 16000 && sampleRate != 22050 && sampleRate != 24000
+            && sampleRate != 32000 && sampleRate != 44100 && sampleRate != 48000) {
+            throw new IllegalArgumentException("Unsupported Volcengine Realtime PCM sample rate: " + sampleRate);
+        }
     }
 
-    private Map<String, String> buildHeaders() {
-        Map<String, String> headers = new LinkedHashMap<>();
-        if (hasText(config.getApiKey())) {
-            headers.put("X-Api-Key", config.getApiKey());
+    static JSONObject buildSessionCreate(SpeechToTextOptions options) {
+        SpeechToTextOptions speechOptions = options != null ? options : new SpeechToTextOptions();
+        JSONObject format = new JSONObject();
+        format.put("type", "pcm");
+        format.put("rate", speechOptions.getSampleRateOrDefault(16000));
+
+        JSONObject transcription = new JSONObject();
+        transcription.put("model", speechOptions.getMetadata("modelName", String.class, "seed-asr-realtime-2.0"));
+        transcription.put("delay", speechOptions.getMetadata("delay", String.class, "high"));
+
+        JSONObject turnDetection = new JSONObject();
+        turnDetection.put("type", "server_vad");
+        turnDetection.put("silence_duration_ms", speechOptions.getVadSilenceTimeOrDefault(800));
+
+        JSONObject input = new JSONObject();
+        input.put("format", format);
+        input.put("transcription", transcription);
+        input.put("turn_detection", turnDetection);
+
+        JSONObject audio = new JSONObject();
+        audio.put("input", input);
+
+        JSONObject session = new JSONObject();
+        session.put("id", UUID.randomUUID().toString());
+        session.put("type", "transcription");
+        session.put("audio", audio);
+
+        JSONObject request = new JSONObject();
+        if (speechOptions.getEnableSpeakerDiarizationOrDefault(false)) {
+            request.put("enable_speaker_info", true);
         }
-        if (hasText(config.getAppKey())) {
-            headers.put("X-Api-App-Key", config.getAppKey());
-        }
-        if (hasText(config.getAccessKey())) {
-            headers.put("X-Api-Access-Key", config.getAccessKey());
-        }
-        headers.put("X-Api-Resource-Id", config.getResourceId());
-        headers.put("X-Api-Request-Id", UUID.randomUUID().toString());
-        headers.put("X-Api-Sequence", "-1");
-        headers.put("X-Api-Connect-Id", connectId);
-        return headers;
+
+        JSONObject extension = new JSONObject();
+        extension.put("request", request);
+
+        JSONObject create = new JSONObject();
+        create.put("type", "session.create");
+        create.put("session", session);
+        create.put("extension", extension);
+        return create;
     }
 
-    private void sendFullClientRequest() throws Exception {
-        String uid = UUID.randomUUID().toString();
-        Maps payload = buildRequestPayload(options, uid);
-        Message message = new Message(MsgType.FULL_CLIENT_REQUEST, MsgTypeFlagBits.POSITIVE_SEQ);
-        message.setSerialization(SerializationBits.JSON.getValue());
-        message.setCompression(CompressionBits.Gzip.getValue());
-        message.setSequence(sequence.incrementAndGet());
-        message.setPayload(gzip(JSON.toJSONBytes(payload)));
-        sendMessage(message);
+    private void await(CountDownLatch latch, long timeoutMillis, String operation) throws InterruptedException {
+        if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            throw new RuntimeException("Timeout " + operation + " after " + timeoutMillis + "ms");
+        }
     }
 
-    static Maps buildRequestPayload(SpeechToTextOptions options, String uid) {
-        if (options == null) {
-            options = new SpeechToTextOptions();
+    private void rethrowSessionError() {
+        Throwable error = sessionError;
+        if (error != null) {
+            throw new RuntimeException("Volcengine Realtime speech recognition failed", error);
         }
-
-        Maps audio = Maps.of()
-            .set("format", options.getFormatOrDefault("pcm").toLowerCase(Locale.ROOT))
-            .set("codec", options.getMetadata("codec", String.class, "raw"))
-            .set("rate", options.getSampleRateOrDefault(16000))
-            .set("bits", 16)
-            .set("channel", 1);
-        Object language = options.getMetadata("language");
-        if (language != null) {
-            audio.set("language", String.valueOf(language));
-        }
-
-        Maps request = Maps.of()
-            .set("model_name", options.getMetadata("modelName", String.class, "bigmodel"))
-            .set("enable_itn", options.getEnableItnOrDefault(true))
-            .set("enable_punc", options.getEnablePunctuationOrDefault(true))
-            .set("enable_ddc", options.getMetadata("enableDdc", Boolean.class, false))
-            .set("enable_speaker_info", options.getEnableSpeakerDiarizationOrDefault(false))
-            .set("show_utterances", true)
-            .set("enable_nonstream", options.getMetadata("enableNonstream", Boolean.class, false))
-            // single: 每次只返回当前分句，便于映射为 partial / final 回调
-            .set("result_type", options.getMetadata("resultType", String.class, "single"));
-
-        Object extraRequestParams = options.getMetadata("requestParams");
-        if (extraRequestParams instanceof Map) {
-            //noinspection unchecked
-            request.putAll((Map<String, Object>) extraRequestParams);
-        }
-
-        return Maps.of("user", Maps.of("uid", uid))
-            .set("audio", audio)
-            .set("request", request);
     }
 
     @Override
@@ -265,17 +246,17 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
             return;
         }
         ensureInitialized();
+        if (finished.get()) {
+            throw new IllegalStateException("Volcengine Realtime ASR session is already finished");
+        }
+        JSONObject event = new JSONObject();
+        event.put("type", "input_audio_buffer.append");
+        event.put("audio", Base64.getEncoder().encodeToString(audioData));
         try {
-            int seq = sequence.incrementAndGet();
-            Message message = new Message(MsgType.AUDIO_ONLY_CLIENT, MsgTypeFlagBits.POSITIVE_SEQ);
-            message.setSerialization(SerializationBits.Raw.getValue());
-            message.setCompression(CompressionBits.Gzip.getValue());
-            message.setSequence(seq);
-            message.setPayload(gzip(audioData));
-            sendMessage(message);
-        } catch (Exception e) {
+            sendEvent(event);
+        } catch (RuntimeException e) {
             fireOnError(e);
-            throw new RuntimeException("Failed to send audio to Volcengine ASR", e);
+            throw e;
         }
     }
 
@@ -285,14 +266,171 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         }
     }
 
-    private void sendMessage(Message message) throws Exception {
-        WebSocket ws = this.webSocket;
-        if (ws == null) {
-            throw new IllegalStateException("WebSocket not connected");
+    private synchronized void sendEvent(JSONObject event) {
+        WebSocket socket = webSocket;
+        if (socket == null || !connected) {
+            throw new IllegalStateException("Volcengine Realtime ASR WebSocket is not connected");
         }
-        boolean success = ws.send(ByteString.of(message.marshal()));
-        if (!success) {
-            throw new IllegalStateException("Failed to send websocket message");
+        event.put("event_id", "evt_" + UUID.randomUUID().toString().replace("-", ""));
+        if (!socket.send(JSON.toJSONString(event))) {
+            throw new IllegalStateException("WebSocket rejected Volcengine Realtime event");
+        }
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SEND_QUEUE_TIMEOUT_MILLIS);
+        while (socket.queueSize() > 0) {
+            if (System.nanoTime() >= deadline) {
+                throw new RuntimeException("Timeout sending Volcengine Realtime event");
+            }
+            try {
+                TimeUnit.MILLISECONDS.sleep(1L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException("Interrupted while sending Volcengine Realtime event", e);
+            }
+            if (sessionError != null) {
+                throw new RuntimeException("Volcengine Realtime speech recognition failed", sessionError);
+            }
+        }
+    }
+
+    private void handleTextMessage(String text) {
+        try {
+            JSONObject event = JSON.parseObject(text);
+            if (event == null) {
+                throw new IOException("Empty JSON event from Volcengine Realtime ASR");
+            }
+            String type = event.getString("type");
+            if (type == null) {
+                return;
+            }
+            switch (type) {
+                case "session.created":
+                    createdLatch.countDown();
+                    fireOnStart();
+                    break;
+                case "session.failed":
+                    failSession(new RuntimeException("Volcengine Realtime session failed: " + event));
+                    break;
+                case "session.closed":
+                    if (!finished.get()) {
+                        failSession(new RuntimeException("Volcengine Realtime session closed before finish"));
+                    } else {
+                        fireOnComplete();
+                        completeLatch.countDown();
+                    }
+                    break;
+                case "conversation.item.input_audio_transcription.partial":
+                    dispatchPartial(event);
+                    break;
+                case "conversation.item.input_audio_transcription.completed":
+                    dispatchCompleted(event);
+                    break;
+                case "error":
+                    log.warn("Recoverable Volcengine Realtime event error: {}", event);
+                    break;
+                default:
+                    break;
+            }
+        } catch (Exception e) {
+            failSession(e);
+        }
+    }
+
+    private void dispatchPartial(JSONObject event) {
+        if (!options.getEnableIntermediateResultOrDefault(true)) {
+            return;
+        }
+        String text = event.getString("partial_transcript");
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        String itemId = event.getString("item_id");
+        String key = itemId != null ? itemId : event.getString("event_id");
+        if (key == null) {
+            key = UUID.randomUUID().toString();
+        }
+        String previous = partialTexts.put(key, text);
+        if (text.equals(previous)) {
+            return;
+        }
+        SpeechToTextResponse response = SpeechToTextResponse.of(text);
+        response.putMetadata("final", false);
+        response.putMetadata("fullText", text);
+        response.putMetadata("itemId", itemId);
+        response.putMetadata("eventId", event.getString("event_id"));
+        fireOnPartialResult(response);
+    }
+
+    private void dispatchCompleted(JSONObject event) {
+        String transcript = event.getString("transcript");
+        String itemId = event.getString("item_id");
+        if (itemId != null) {
+            partialTexts.remove(itemId);
+        }
+        JSONObject extension = event.getJSONObject("extension");
+        JSONArray segments = extension != null ? extension.getJSONArray("segments") : null;
+        if (segments == null || segments.isEmpty()) {
+            emitFinal(transcript, transcript, itemId, null);
+            return;
+        }
+        for (int index = 0; index < segments.size(); index++) {
+            JSONObject segment = segments.getJSONObject(index);
+            if (segment != null) {
+                emitFinal(segment.getString("text"), transcript, itemId, segment);
+            }
+        }
+    }
+
+    private void emitFinal(String text, String fullText, String itemId, JSONObject segment) {
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        String start = segment != null ? segment.getString("start_ms") : null;
+        String end = segment != null ? segment.getString("end_ms") : null;
+        String key = itemId + "|" + start + "|" + end + "|" + text;
+        if (!emittedFinalKeys.add(key)) {
+            return;
+        }
+        fireOnResult(buildResponse(text, fullText, itemId, segment));
+    }
+
+    static SpeechToTextResponse buildResponse(String text, String fullText, String itemId, JSONObject segment) {
+        SpeechToTextResponse response = SpeechToTextResponse.of(text);
+        response.putMetadata("final", true);
+        response.putMetadata("fullText", fullText);
+        response.putMetadata("itemId", itemId);
+        if (segment != null) {
+            response.putMetadata("beginTime", segment.get("start_ms"));
+            response.putMetadata("endTime", segment.get("end_ms"));
+            String speakerId = segment.getString("speaker");
+            if (speakerId == null) {
+                speakerId = segment.getString("speaker_id");
+            }
+            if (speakerId != null && !speakerId.trim().isEmpty()) {
+                response.putMetadata("speakerId", speakerId);
+            }
+        }
+        return response;
+    }
+
+    private void failSession(Throwable error) {
+        if (sessionError == null) {
+            sessionError = error;
+            fireOnError(error);
+        }
+        CountDownLatch opening = openLatch;
+        if (opening != null) {
+            opening.countDown();
+        }
+        CountDownLatch creating = createdLatch;
+        if (creating != null) {
+            creating.countDown();
+        }
+        CountDownLatch complete = completeLatch;
+        if (complete != null) {
+            complete.countDown();
+        }
+        if (isStarted()) {
+            fireOnComplete();
         }
     }
 
@@ -301,205 +439,53 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
         if (!finished.compareAndSet(false, true)) {
             return;
         }
-        WebSocket ws = this.webSocket;
-        if (ws == null) {
+        if (webSocket == null) {
             return;
         }
-
-        RuntimeException error = null;
         try {
-            // 最后一包：负序号 + 100ms 静音数据，触发服务端返回尾部结果和最终包
-            int seq = sequence.incrementAndGet();
-            int silenceBytes = Math.max(320, options.getSampleRateOrDefault(16000) / 5);
-            Message message = new Message(MsgType.AUDIO_ONLY_CLIENT, MsgTypeFlagBits.NEGATIVE_SEQ);
-            message.setSerialization(SerializationBits.Raw.getValue());
-            message.setCompression(CompressionBits.Gzip.getValue());
-            message.setSequence(-seq);
-            message.setPayload(gzip(new byte[silenceBytes]));
-            sendMessage(message);
-
-            CountDownLatch latch = this.completeLatch;
-            boolean completed = latch == null || latch.await(Math.max(0L, timeoutMillis), TimeUnit.MILLISECONDS);
-            if (!completed) {
-                error = new RuntimeException(
-                    "Timeout waiting for Volcengine streaming speech recognition to complete");
-            }
+            JSONObject closeEvent = new JSONObject();
+            closeEvent.put("type", "session.close");
+            sendEvent(closeEvent);
+            await(completeLatch, Math.max(0L, timeoutMillis), "waiting for Volcengine Realtime session.closed");
+            rethrowSessionError();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            error = new RuntimeException("Interrupted while waiting for Volcengine streaming speech recognition", e);
-        } catch (Exception e) {
-            error = new RuntimeException("Failed to finish Volcengine streaming speech recognition", e);
-        }
-
-        if (error != null) {
-            fireOnError(error);
-            throw error;
-        }
-    }
-
-    private void handleBinaryMessage(byte[] data) {
-        try {
-            Message message = Message.unmarshal(data);
-            if (message.getCompression() == CompressionBits.Gzip.getValue()
-                && message.getPayload() != null && message.getPayload().length > 0) {
-                message.setPayload(gunzip(message.getPayload()));
-            }
-            handleMessage(message);
-        } catch (Exception e) {
             fireOnError(e);
+            throw new RuntimeException("Interrupted while finishing Volcengine Realtime speech recognition", e);
+        } catch (RuntimeException e) {
+            fireOnError(e);
+            throw e;
         }
-    }
-
-    private void handleMessage(Message message) {
-        if (message.getType() == MsgType.ERROR) {
-            String errorMessage = message.getPayload() != null
-                ? new String(message.getPayload(), StandardCharsets.UTF_8) : "";
-            fireOnError(new RuntimeException("Volcengine streaming speech recognition failed: code="
-                + message.getErrorCode() + ", message=" + errorMessage + ", logId=" + logId));
-            return;
-        }
-        if (message.getType() != MsgType.FULL_SERVER_RESPONSE) {
-            return;
-        }
-
-        boolean lastPackage = message.getFlag() == MsgTypeFlagBits.NEGATIVE_SEQ
-            || message.getFlag() == MsgTypeFlagBits.LAST_NO_SEQ;
-        byte[] payload = message.getPayload();
-        if (payload != null && payload.length > 0) {
-            JSONObject json = JSON.parseObject(new String(payload, StandardCharsets.UTF_8));
-            dispatchResult(json, lastPackage);
-        }
-        if (lastPackage) {
-            fireOnComplete();
-            CountDownLatch latch = this.completeLatch;
-            if (latch != null) {
-                latch.countDown();
-            }
-        }
-    }
-
-    private void dispatchResult(JSONObject json, boolean lastPackage) {
-        if (json == null) {
-            return;
-        }
-        JSONObject result = json.getJSONObject("result");
-        if (result == null) {
-            return;
-        }
-        String fullText = result.getString("text");
-        JSONArray utterances = result.getJSONArray("utterances");
-        boolean allowPartial = options.getEnableIntermediateResultOrDefault(true);
-        boolean handled = false;
-
-        if (utterances != null && !utterances.isEmpty()) {
-            for (int i = 0; i < utterances.size(); i++) {
-                JSONObject utterance = utterances.getJSONObject(i);
-                if (utterance == null) {
-                    continue;
-                }
-                String text = utterance.getString("text");
-                if (text == null || text.trim().isEmpty()) {
-                    continue;
-                }
-                handled = true;
-                boolean definite = utterance.getBooleanValue("definite");
-                if (definite) {
-                    String key = text + "|" + utterance.getLongValue("start_time") + "|"
-                        + utterance.getLongValue("end_time");
-                    if (emittedFinalKeys.add(key)) {
-                        lastFinalText = text;
-                        fireOnResult(buildResponse(text, fullText, utterance, true));
-                    }
-                } else if (allowPartial) {
-                    if (!text.equals(lastPartialText)) {
-                        lastPartialText = text;
-                        fireOnPartialResult(buildResponse(text, fullText, utterance, false));
-                    }
-                }
-            }
-        }
-
-        if (!handled && fullText != null && !fullText.trim().isEmpty()) {
-            if (lastPackage) {
-                if (!fullText.equals(lastFinalText)) {
-                    lastFinalText = fullText;
-                    SpeechToTextResponse response = SpeechToTextResponse.of(fullText);
-                    response.putMetadata("final", true);
-                    response.putMetadata("fullText", fullText);
-                    fireOnResult(response);
-                }
-            } else if (allowPartial && !fullText.equals(lastPartialText)) {
-                lastPartialText = fullText;
-                SpeechToTextResponse response = SpeechToTextResponse.of(fullText);
-                response.putMetadata("final", false);
-                response.putMetadata("fullText", fullText);
-                fireOnPartialResult(response);
-            }
-        }
-    }
-
-    static SpeechToTextResponse buildResponse(String text, String fullText, JSONObject utterance, boolean definite) {
-        SpeechToTextResponse response = new SpeechToTextResponse();
-        response.setResult(text);
-        response.putMetadata("final", definite);
-        response.putMetadata("definite", definite);
-        response.putMetadata("fullText", fullText);
-        response.putMetadata("beginTime", utterance.getLong("start_time"));
-        response.putMetadata("endTime", utterance.getLong("end_time"));
-        String speakerId = speakerId(utterance);
-        if (speakerId != null && !speakerId.isBlank()) {
-            response.putMetadata("speakerId", speakerId);
-        }
-        return response;
-    }
-
-    static String speakerId(JSONObject utterance) {
-        String speakerId = utterance.getString("speaker_id");
-        if (speakerId == null && utterance.getJSONObject("additions") != null) {
-            speakerId = utterance.getJSONObject("additions").getString("speaker");
-        }
-        return speakerId;
     }
 
     @Override
     public void close() throws IOException {
         finished.set(true);
         closeSocketQuietly();
-        CountDownLatch latch = this.completeLatch;
-        if (latch != null) {
-            latch.countDown();
+        CountDownLatch opening = openLatch;
+        if (opening != null) {
+            opening.countDown();
+        }
+        CountDownLatch creating = createdLatch;
+        if (creating != null) {
+            creating.countDown();
+        }
+        CountDownLatch complete = completeLatch;
+        if (complete != null) {
+            complete.countDown();
         }
     }
 
     private void closeSocketQuietly() {
-        WebSocket ws = this.webSocket;
-        this.webSocket = null;
-        if (ws != null) {
+        WebSocket socket = webSocket;
+        webSocket = null;
+        connected = false;
+        if (socket != null) {
             try {
-                ws.close(1000, "normal closure");
-            } catch (Exception ignored) {
-                // ignore close failure
+                socket.close(1000, "normal closure");
+            } catch (Exception e) {
+                log.debug("Failed to close Volcengine Realtime ASR WebSocket", e);
             }
-        }
-    }
-
-    static byte[] gzip(byte[] data) throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try (GZIPOutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
-            gzipOutputStream.write(data);
-        }
-        return outputStream.toByteArray();
-    }
-
-    static byte[] gunzip(byte[] data) throws IOException {
-        try (GZIPInputStream gzipInputStream = new GZIPInputStream(new ByteArrayInputStream(data));
-             ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int length;
-            while ((length = gzipInputStream.read(buffer)) != -1) {
-                outputStream.write(buffer, 0, length);
-            }
-            return outputStream.toByteArray();
         }
     }
 }

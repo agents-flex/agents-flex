@@ -18,23 +18,13 @@ package com.agentsflex.audio.volc;
 import com.agentsflex.core.util.StringUtil;
 
 /**
- * 火山引擎大模型流式语音识别SAUC v3配置。
+ * 火山引擎 Realtime 流式语音识别配置。
  */
 public class VolcStreamingSpeechToTextConfig extends BaseVolcConfig {
 
-
-    public static final String DEFAULT_WEB_SOCKET_URL = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
-
-    public static final String DEFAULT_RESOURCE_ID = "volc.bigasr.sauc.duration";
+    public static final String DEFAULT_WEB_SOCKET_URL = "wss://openspeech.bytedance.com/api/v3/speech-to-text/realtime";
 
     private String webSocketUrl = DEFAULT_WEB_SOCKET_URL;
-    private String resourceId = DEFAULT_RESOURCE_ID;
-
-
-    private String appKey;
-
-    private String accessKey;
-
     private long connectTimeoutMillis = 10_000L;
 
     public String getWebSocketUrl() {
@@ -48,38 +38,14 @@ public class VolcStreamingSpeechToTextConfig extends BaseVolcConfig {
         this.webSocketUrl = webSocketUrl;
     }
 
-    public String getResourceId() {
-        return resourceId;
-    }
-
-    public void setResourceId(String resourceId) {
-        if (StringUtil.noText(resourceId)) {
-            throw new IllegalArgumentException("resourceId is empty.");
-        }
-        this.resourceId = resourceId;
-    }
-
-    public String getAppKey() {
-        return appKey;
-    }
-
-    public void setAppKey(String appKey) {
-        this.appKey = appKey;
-    }
-
-    public String getAccessKey() {
-        return accessKey;
-    }
-
-    public void setAccessKey(String accessKey) {
-        this.accessKey = accessKey;
-    }
-
     public long getConnectTimeoutMillis() {
         return connectTimeoutMillis;
     }
 
     public void setConnectTimeoutMillis(long connectTimeoutMillis) {
+        if (connectTimeoutMillis <= 0) {
+            throw new IllegalArgumentException("connectTimeoutMillis must be positive.");
+        }
         this.connectTimeoutMillis = connectTimeoutMillis;
     }
 }

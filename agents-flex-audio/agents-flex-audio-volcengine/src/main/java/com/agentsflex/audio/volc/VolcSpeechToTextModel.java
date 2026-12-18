@@ -28,6 +28,7 @@ import okhttp3.*;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -82,9 +83,7 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
 
         Maps maps = Maps.of("user", Maps.of("uid", UUID.randomUUID().toString()))
             .set("audio", audioInfo)
-            .set("request", Maps.of("model_name", "bigmodel")
-                .set("show_utterances", true)
-                .set("enable_speaker_info", request.getOptions().getEnableSpeakerDiarizationOrDefault(false)));
+            .set("request", requestOptions(request.getOptions().getEnableSpeakerDiarizationOrDefault(false)));
 
         RequestBody body = RequestBody.create(maps.toJSON(), MediaType.parse("application/json"));
         Request okHttpRequest = builder.method("POST", body).build();
@@ -125,6 +124,17 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
         }
 
         return response;
+    }
+
+    static Map<String, Object> requestOptions(boolean enableSpeakerDiarization) {
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("model_name", "bigmodel");
+        options.put("show_utterances", true);
+        options.put("enable_speaker_info", enableSpeakerDiarization);
+        if (enableSpeakerDiarization) {
+            options.put("ssd_version", "300");
+        }
+        return options;
     }
 
     static String speakerId(JSONObject utterance) {
