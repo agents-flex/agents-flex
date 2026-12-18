@@ -1,0 +1,109 @@
+package com.agentsflex.audio.aliyun;
+
+import com.agentsflex.core.audio.stt.SpeechToTextOptions;
+import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.StreamingSpeechToTextListener;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Assume;
+import org.junit.Test;
+
+public class AliyunStreamingSttLiveIntegrationTest {
+
+    @Test
+    public void transcribesRealRecordingIntoStructuredSegments() throws Exception {
+        Assume.assumeTrue(Boolean.getBoolean("agentsflex.live-stt"));
+        String appKey = System.getenv("ALIYUN_NLS_APP_KEY");
+        String accessKeyId = System.getenv("ALIYUN_ACCESS_KEY_ID");
+        String accessKeySecret = System.getenv("ALIYUN_ACCESS_KEY_SECRET");
+        String audioPath = System.getenv("AGENTSFLEX_STT_AUDIO");
+        Assume.assumeTrue(appKey != null && !appKey.trim().isEmpty());
+        Assume.assumeTrue(accessKeyId != null && !accessKeyId.trim().isEmpty());
+        Assume.assumeTrue(accessKeySecret != null && !accessKeySecret.trim().isEmpty());
+        Assume.assumeTrue(audioPath != null && !audioPath.trim().isEmpty());
+
+        byte[] pcm = readPcmPayload(Path.of(audioPath));
+        AtomicInteger finalResults = new AtomicInteger();
+        AtomicInteger structuredSegments = new AtomicInteger();
+        AtomicInteger recognizedCharacters = new AtomicInteger();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        CountDownLatch started = new CountDownLatch(1);
+        AliyunSpeechToTextConfig config = new AliyunSpeechToTextConfig();
+        config.setAppKey(appKey);
+        config.setAccessKeyId(accessKeyId);
+        config.setAccessKeySecret(accessKeySecret);
+
+        try (AliyunStreamingSpeechToTextModel model = new AliyunStreamingSpeechToTextModel(config)) {
+            model.addListener(new StreamingSpeechToTextListener() {
+                @Override
+                public void onStart() {
+                    started.countDown();
+                }
+
+                @Override
+                public void onResult(SpeechToTextResponse response) {
+                    finalResults.incrementAndGet();
+                    structuredSegments.addAndGet(response.getSegments().size());
+                    if (response.getResult() != null) {
+                        recognizedCharacters.addAndGet(response.getResult().length());
+                    }
+                }
+
+                @Override
+                public void onError(Throwable throwable) {
+                    failure.compareAndSet(null, throwable);
+                    started.countDown();
+                }
+            });
+
+            SpeechToTextOptions options = new SpeechToTextOptions();
+            options.setFormat("pcm");
+            options.setSampleRate(16000);
+            model.init(options);
+            if (!started.await(15, TimeUnit.SECONDS)) {
+                throw new AssertionError("Timed out waiting for Aliyun streaming session to start");
+            }
+            rethrow(failure.get());
+            sendAtRealtimeRate(model, pcm);
+            model.finish(45_000L);
+            rethrow(failure.get());
+        }
+
+        if (finalResults.get() == 0 || structuredSegments.get() == 0 || recognizedCharacters.get() == 0) {
+            throw new AssertionError("Aliyun streaming STT returned no structured final transcript");
+        }
+        System.out.printf("ALIYUN_STREAM finalResults=%d structuredSegments=%d recognizedCharacters=%d%n",
+            finalResults.get(), structuredSegments.get(), recognizedCharacters.get());
+    }
+
+    private byte[] readPcmPayload(Path path) throws IOException {
+        byte[] wav = Files.readAllBytes(path);
+        if (wav.length < 44 || wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F'
+            || wav[8] != 'W' || wav[9] != 'A' || wav[10] != 'V' || wav[11] != 'E') {
+            throw new IllegalArgumentException("Audio must be a PCM WAV file");
+        }
+        return Arrays.copyOfRange(wav, 44, wav.length);
+    }
+
+    private void sendAtRealtimeRate(AliyunStreamingSpeechToTextModel model, byte[] pcm)
+        throws InterruptedException {
+        int chunkBytes = 3200;
+        for (int offset = 0; offset < pcm.length; offset += chunkBytes) {
+            int length = Math.min(chunkBytes, pcm.length - offset);
+            model.sendAudio(Arrays.copyOfRange(pcm, offset, offset + length));
+            TimeUnit.MILLISECONDS.sleep(Math.max(1, length * 1000L / 32000L));
+        }
+    }
+
+    private void rethrow(Throwable failure) {
+        if (failure != null) {
+            throw new AssertionError("Aliyun streaming STT failed", failure);
+        }
+    }
+}

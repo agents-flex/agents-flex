@@ -72,5 +72,15 @@ public class SpeechToTextResponseTest {
         response.addResult("world.");
 
         Assert.assertEquals("Hello world.", response.getResult());
+        Assert.assertEquals("Hello world.", response.getTranscript());
+    }
+
+    @Test
+    public void distinguishesEventTextFromCompleteTranscriptSnapshot() {
+        SpeechToTextResponse response = SpeechToTextResponse.of("new words");
+        response.setTranscript("previous words, new words");
+
+        Assert.assertEquals("new words", response.getResult());
+        Assert.assertEquals("previous words, new words", response.getTranscript());
     }
 }

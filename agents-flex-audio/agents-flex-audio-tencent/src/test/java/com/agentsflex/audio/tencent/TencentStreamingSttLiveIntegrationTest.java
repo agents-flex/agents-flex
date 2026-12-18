@@ -34,6 +34,7 @@ public class TencentStreamingSttLiveIntegrationTest {
         byte[] pcm = readPcmPayload(Path.of(audioPath));
         Set<String> speakerIds = new TreeSet<>();
         AtomicInteger finalResults = new AtomicInteger();
+        AtomicInteger structuredSegments = new AtomicInteger();
         AtomicInteger recognizedCharacters = new AtomicInteger();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch started = new CountDownLatch(1);
@@ -55,6 +56,7 @@ public class TencentStreamingSttLiveIntegrationTest {
                     finalResults.incrementAndGet();
                     if (response.getResult() != null)
                         recognizedCharacters.addAndGet(response.getResult().length());
+                    structuredSegments.addAndGet(response.getSegments().size());
                     addSpeakerId(response, speakerIds);
                 }
 
@@ -78,12 +80,12 @@ public class TencentStreamingSttLiveIntegrationTest {
             rethrow(failure.get());
         }
 
-        if (finalResults.get() == 0 || recognizedCharacters.get() == 0)
+        if (finalResults.get() == 0 || structuredSegments.get() == 0 || recognizedCharacters.get() == 0)
             throw new AssertionError("Tencent streaming STT returned no final transcript");
         if (speakerIds.isEmpty())
             throw new AssertionError("Tencent streaming STT returned no speaker IDs");
-        System.out.printf("TENCENT_STREAM finalResults=%d recognizedCharacters=%d speakerIds=%s%n",
-            finalResults.get(), recognizedCharacters.get(), speakerIds);
+        System.out.printf("TENCENT_STREAM finalResults=%d structuredSegments=%d recognizedCharacters=%d speakerIds=%s%n",
+            finalResults.get(), structuredSegments.get(), recognizedCharacters.get(), speakerIds);
     }
 
     private byte[] readPcmPayload(Path path) throws IOException {
@@ -104,9 +106,10 @@ public class TencentStreamingSttLiveIntegrationTest {
     }
 
     private void addSpeakerId(SpeechToTextResponse response, Set<String> speakerIds) {
-        Object speakerId = response.getMetadata("speakerId");
-        if (speakerId != null && !speakerId.toString().isBlank())
-            speakerIds.add(speakerId.toString());
+        response.getSegments().stream()
+            .map(segment -> segment.getSpeakerId())
+            .filter(speakerId -> speakerId != null && !speakerId.trim().isEmpty())
+            .forEach(speakerIds::add);
     }
 
     private void rethrow(Throwable failure) {

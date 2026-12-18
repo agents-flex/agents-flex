@@ -70,6 +70,12 @@ public class VolcStreamingSpeechToTextModelTest {
             "item-1", segment);
 
         Assert.assertEquals("hello", response.getResult());
+        Assert.assertEquals("hello world", response.getTranscript());
+        Assert.assertEquals(1, response.getSegments().size());
+        Assert.assertEquals("hello", response.getSegments().get(0).getText());
+        Assert.assertEquals("2", response.getSegments().get(0).getSpeakerId());
+        Assert.assertEquals(Long.valueOf(10L), response.getSegments().get(0).getStartTimeMs());
+        Assert.assertEquals(Long.valueOf(20L), response.getSegments().get(0).getEndTimeMs());
         Assert.assertEquals(true, response.getMetadata("final"));
         Assert.assertEquals("hello world", response.getMetadata("fullText"));
         Assert.assertEquals("item-1", response.getMetadata("itemId"));

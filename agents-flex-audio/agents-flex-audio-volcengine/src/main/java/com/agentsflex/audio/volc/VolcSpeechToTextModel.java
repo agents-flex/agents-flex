@@ -18,6 +18,7 @@ package com.agentsflex.audio.volc;
 import com.agentsflex.core.audio.stt.SpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextRequest;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.agentsflex.core.model.client.OkHttpClientUtil;
 import com.agentsflex.core.util.Maps;
 import com.agentsflex.core.util.StringUtil;
@@ -105,18 +106,26 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
                 JSONArray sentences = obj.getJSONObject("result").getJSONArray("utterances");
                 java.util.List<Map<String, Object>> utterances = new java.util.ArrayList<>();
 
-                for (Object sentence : sentences) {
+                for (int index = 0; index < sentences.size(); index++) {
+                    Object sentence = sentences.get(index);
                     JSONObject json = (JSONObject) sentence;
                     String textString = json.getString("text");
                     response.addResult(textString);
+                    SpeechToTextSegment segment = new SpeechToTextSegment(textString);
+                    segment.setId(String.valueOf(index));
+                    segment.setStartTimeMs(asLong(json.get("start_time")));
+                    segment.setEndTimeMs(asLong(json.get("end_time")));
                     Map<String, Object> utterance = new HashMap<>();
                     utterance.put("text", textString);
                     utterance.put("startTime", json.get("start_time"));
                     utterance.put("endTime", json.get("end_time"));
                     String speakerId = speakerId(json);
                     utterance.put("speakerId", speakerId);
+                    segment.setSpeakerId(speakerId);
+                    response.addSegment(segment);
                     utterances.add(utterance);
                 }
+                response.setTranscript(response.getResult());
                 response.putMetadata("utterances", utterances);
             }
         } catch (IOException e) {
@@ -143,6 +152,10 @@ public class VolcSpeechToTextModel implements SpeechToTextModel {
             speakerId = utterance.getJSONObject("additions").getString("speaker");
         }
         return speakerId;
+    }
+
+    private static Long asLong(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : null;
     }
 
 

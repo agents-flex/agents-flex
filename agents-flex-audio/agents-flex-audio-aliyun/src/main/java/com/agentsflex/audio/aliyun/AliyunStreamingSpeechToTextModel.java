@@ -18,6 +18,7 @@ package com.agentsflex.audio.aliyun;
 import com.agentsflex.core.audio.stt.AbstractStreamingSpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.agentsflex.core.util.StringUtil;
 import com.alibaba.nls.client.protocol.InputFormatEnum;
 import com.alibaba.nls.client.protocol.NlsClient;
@@ -116,7 +117,6 @@ public class AliyunStreamingSpeechToTextModel extends AbstractStreamingSpeechToT
             speechTranscriber.setEnablePunctuation(this.options.getEnablePunctuationOrDefault(true));
             speechTranscriber.setEnableITN(this.options.getEnableItnOrDefault(true));
             speechTranscriber.start();
-            fireOnStart();
         } catch (Exception e) {
             fireOnError(e);
             closeQuietly();
@@ -127,11 +127,20 @@ public class AliyunStreamingSpeechToTextModel extends AbstractStreamingSpeechToT
     private SpeechToTextResponse buildResponse(SpeechTranscriberResponse response) {
         SpeechToTextResponse result = new SpeechToTextResponse();
         result.setResult(response.getTransSentenceText());
-        result.putMetadata("sentenceIndex", response.getTransSentenceIndex());
-        result.putMetadata("beginTime", response.getSentenceBeginTime());
-        result.putMetadata("endTime", response.getTransSentenceTime());
-        result.putMetadata("confidence", response.getConfidence());
+        result.putMetadataIfPresent("sentenceIndex", response.getTransSentenceIndex());
+        result.putMetadataIfPresent("beginTime", response.getSentenceBeginTime());
+        result.putMetadataIfPresent("endTime", response.getTransSentenceTime());
+        result.putMetadataIfPresent("confidence", response.getConfidence());
+        SpeechToTextSegment segment = new SpeechToTextSegment(response.getTransSentenceText());
+        segment.setStartTimeMs(asLong(response.getSentenceBeginTime()));
+        segment.setEndTimeMs(asLong(response.getTransSentenceTime()));
+        segment.setConfidence(response.getConfidence());
+        result.addSegment(segment);
         return result;
+    }
+
+    private Long asLong(Number value) {
+        return value != null ? value.longValue() : null;
     }
 
     @Override

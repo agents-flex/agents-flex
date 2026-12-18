@@ -18,6 +18,7 @@ package com.agentsflex.audio.tencent;
 import com.agentsflex.core.audio.stt.AbstractStreamingSpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.agentsflex.core.util.StringUtil;
 import com.tencent.asrv2.AsrConstant;
 import com.tencent.asrv2.SentenceItem;
@@ -168,18 +169,46 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
 
         SpeechToTextResponse result = new SpeechToTextResponse();
         result.setResult(text);
+        result.setTranscript(text);
         SpeechRecognizerResult sdkResult = response.getResult();
+        boolean addedSegments = false;
         if (sdkResult != null) {
-            result.putMetadata("sentenceIndex", sdkResult.getIndex());
-            result.putMetadata("beginTime", sdkResult.getStartTime());
-            result.putMetadata("endTime", sdkResult.getEndTime());
-            result.putMetadata("sliceType", sdkResult.getSliceType());
+            result.putMetadataIfPresent("sentenceIndex", sdkResult.getIndex());
+            result.putMetadataIfPresent("beginTime", sdkResult.getStartTime());
+            result.putMetadataIfPresent("endTime", sdkResult.getEndTime());
+            result.putMetadataIfPresent("sliceType", sdkResult.getSliceType());
         }
         if (response.getSentences() != null) {
             List<SentenceItem> sentences = response.getSentences().getSentenceList();
-            if (sentences != null && sentences.size() == 1 && sentences.get(0).getSpeakerId() != null) {
-                result.putMetadata("speakerId", sentences.get(0).getSpeakerId());
+            if (sentences != null) {
+                for (SentenceItem sentence : sentences) {
+                    if (sentence == null) {
+                        continue;
+                    }
+                    SpeechToTextSegment segment = new SpeechToTextSegment(sentence.getSentence());
+                    segment.setId(sentence.getSentenceId() == null
+                        ? null : sentence.getSentenceId().toString());
+                    segment.setStartTimeMs(sentence.getStartTime());
+                    segment.setEndTimeMs(sentence.getEndTime());
+                    segment.setSpeakerId(sentence.getSpeakerId() == null
+                        ? null : sentence.getSpeakerId().toString());
+                    result.addSegment(segment);
+                    addedSegments = true;
+                }
+                if (sentences.size() == 1 && sentences.get(0) != null
+                    && sentences.get(0).getSpeakerId() != null) {
+                    result.putMetadataIfPresent("speakerId", sentences.get(0).getSpeakerId());
+                }
             }
+        }
+        if (!addedSegments) {
+            SpeechToTextSegment segment = new SpeechToTextSegment(text);
+            if (sdkResult != null) {
+                segment.setId(sdkResult.getIndex() == null ? null : sdkResult.getIndex().toString());
+                segment.setStartTimeMs(sdkResult.getStartTime());
+                segment.setEndTimeMs(sdkResult.getEndTime());
+            }
+            result.addSegment(segment);
         }
         result.putMetadata("final", sentenceEnd);
 
@@ -209,11 +238,18 @@ public class TencentStreamingSpeechToTextModel extends AbstractStreamingSpeechTo
 
             SpeechToTextResponse result = new SpeechToTextResponse();
             result.setResult(sentence.getSentence());
-            result.putMetadata("sentenceIndex", sentenceId);
-            result.putMetadata("beginTime", sentence.getStartTime());
-            result.putMetadata("endTime", sentence.getEndTime());
-            result.putMetadata("speakerId", sentence.getSpeakerId());
+            result.setTranscript(sentence.getSentence());
+            result.putMetadataIfPresent("sentenceIndex", sentenceId);
+            result.putMetadataIfPresent("beginTime", sentence.getStartTime());
+            result.putMetadataIfPresent("endTime", sentence.getEndTime());
+            result.putMetadataIfPresent("speakerId", sentence.getSpeakerId());
             result.putMetadata("final", sentenceEnd);
+            SpeechToTextSegment segment = new SpeechToTextSegment(sentence.getSentence());
+            segment.setId(sentenceId == null ? null : sentenceId.toString());
+            segment.setStartTimeMs(sentence.getStartTime());
+            segment.setEndTimeMs(sentence.getEndTime());
+            segment.setSpeakerId(sentence.getSpeakerId() == null ? null : sentence.getSpeakerId().toString());
+            result.addSegment(segment);
             if (sentenceEnd) {
                 fireOnResult(result);
             } else {

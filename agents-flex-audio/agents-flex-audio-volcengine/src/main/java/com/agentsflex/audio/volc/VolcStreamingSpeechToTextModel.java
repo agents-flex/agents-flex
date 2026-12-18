@@ -18,6 +18,7 @@ package com.agentsflex.audio.volc;
 import com.agentsflex.core.audio.stt.AbstractStreamingSpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextOptions;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.agentsflex.core.model.client.OkHttpClientUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
@@ -353,10 +354,12 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
             return;
         }
         SpeechToTextResponse response = SpeechToTextResponse.of(text);
+        response.setTranscript(text);
+        response.addSegment(new SpeechToTextSegment(text));
         response.putMetadata("final", false);
-        response.putMetadata("fullText", text);
-        response.putMetadata("itemId", itemId);
-        response.putMetadata("eventId", event.getString("event_id"));
+        response.putMetadataIfPresent("fullText", text);
+        response.putMetadataIfPresent("itemId", itemId);
+        response.putMetadataIfPresent("eventId", event.getString("event_id"));
         fireOnPartialResult(response);
     }
 
@@ -395,12 +398,19 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
 
     static SpeechToTextResponse buildResponse(String text, String fullText, String itemId, JSONObject segment) {
         SpeechToTextResponse response = SpeechToTextResponse.of(text);
+        response.setTranscript(fullText);
         response.putMetadata("final", true);
-        response.putMetadata("fullText", fullText);
-        response.putMetadata("itemId", itemId);
+        response.putMetadataIfPresent("fullText", fullText);
+        response.putMetadataIfPresent("itemId", itemId);
+        SpeechToTextSegment resultSegment = new SpeechToTextSegment(text);
+        resultSegment.setId(itemId);
         if (segment != null) {
-            response.putMetadata("beginTime", segment.get("start_ms"));
-            response.putMetadata("endTime", segment.get("end_ms"));
+            Long startTimeMs = asLong(segment.get("start_ms"));
+            Long endTimeMs = asLong(segment.get("end_ms"));
+            response.putMetadataIfPresent("beginTime", startTimeMs);
+            response.putMetadataIfPresent("endTime", endTimeMs);
+            resultSegment.setStartTimeMs(startTimeMs);
+            resultSegment.setEndTimeMs(endTimeMs);
             String speakerId = segment.getString("speaker");
             if (speakerId == null) {
                 speakerId = segment.getString("speaker_id");
@@ -408,8 +418,19 @@ public class VolcStreamingSpeechToTextModel extends AbstractStreamingSpeechToTex
             if (speakerId != null && !speakerId.trim().isEmpty()) {
                 response.putMetadata("speakerId", speakerId);
             }
+            resultSegment.setSpeakerId(speakerId);
+            resultSegment.setConfidence(asDouble(segment.get("confidence")));
         }
+        response.addSegment(resultSegment);
         return response;
+    }
+
+    private static Long asLong(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : null;
+    }
+
+    private static Double asDouble(Object value) {
+        return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
 
     private void failSession(Throwable error) {

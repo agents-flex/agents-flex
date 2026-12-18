@@ -29,6 +29,7 @@ public class VolcStreamingSttLiveIntegrationTest {
         byte[] pcm = readPcmPayload(Path.of(audioPath));
         Set<String> speakerIds = new TreeSet<>();
         AtomicInteger finalResults = new AtomicInteger();
+        AtomicInteger structuredSegments = new AtomicInteger();
         AtomicInteger recognizedCharacters = new AtomicInteger();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch started = new CountDownLatch(1);
@@ -47,6 +48,7 @@ public class VolcStreamingSttLiveIntegrationTest {
                     finalResults.incrementAndGet();
                     if (response.getResult() != null)
                         recognizedCharacters.addAndGet(response.getResult().length());
+                    structuredSegments.addAndGet(response.getSegments().size());
                     addSpeakerId(response, speakerIds);
                 }
 
@@ -70,12 +72,12 @@ public class VolcStreamingSttLiveIntegrationTest {
             rethrow(failure.get());
         }
 
-        if (finalResults.get() == 0 || recognizedCharacters.get() == 0)
+        if (finalResults.get() == 0 || structuredSegments.get() == 0 || recognizedCharacters.get() == 0)
             throw new AssertionError("Volcengine streaming STT returned no final transcript");
         if (speakerIds.isEmpty())
             throw new AssertionError("Volcengine Realtime STT returned no speaker IDs");
-        System.out.printf("VOLC_STREAM finalResults=%d recognizedCharacters=%d speakerIds=%s%n",
-            finalResults.get(), recognizedCharacters.get(), speakerIds);
+        System.out.printf("VOLC_STREAM finalResults=%d structuredSegments=%d recognizedCharacters=%d speakerIds=%s%n",
+            finalResults.get(), structuredSegments.get(), recognizedCharacters.get(), speakerIds);
     }
 
     static byte[] readPcmPayload(Path path) throws IOException {
@@ -101,9 +103,10 @@ public class VolcStreamingSttLiveIntegrationTest {
     static void addSpeakerId(
         SpeechToTextResponse response,
         Set<String> speakerIds) {
-        Object speakerId = response.getMetadata("speakerId");
-        if (speakerId != null && !speakerId.toString().isBlank())
-            speakerIds.add(speakerId.toString());
+        response.getSegments().stream()
+            .map(segment -> segment.getSpeakerId())
+            .filter(speakerId -> speakerId != null && !speakerId.trim().isEmpty())
+            .forEach(speakerIds::add);
     }
 
     static void rethrow(Throwable failure) {

@@ -26,6 +26,7 @@ public class SpeechToTextResponse extends Metadata {
     private boolean success = true;
     private String message;
     private String result;
+    private String transcript;
     private List<SpeechToTextSegment> segments = new ArrayList<>();
     private SpeechToTextResultType resultType = SpeechToTextResultType.FINAL;
 
@@ -57,6 +58,19 @@ public class SpeechToTextResponse extends Metadata {
 
     public void setResult(String result) {
         this.result = result;
+    }
+
+    /**
+     * Returns the complete transcript snapshot when provided, otherwise the result text.
+     *
+     * @return the transcript text
+     */
+    public String getTranscript() {
+        return transcript != null ? transcript : result;
+    }
+
+    public void setTranscript(String transcript) {
+        this.transcript = transcript;
     }
 
     /**
@@ -96,6 +110,18 @@ public class SpeechToTextResponse extends Metadata {
         this.resultType = resultType;
     }
 
+    /**
+     * Adds optional provider metadata when its value is available.
+     *
+     * @param key the metadata key
+     * @param value the metadata value, ignored when {@code null}
+     */
+    public void putMetadataIfPresent(String key, Object value) {
+        if (value != null) {
+            putMetadata(key, value);
+        }
+    }
+
     public void addResult(String result) {
         if (this.result == null) {
             this.result = result;
@@ -110,6 +136,7 @@ public class SpeechToTextResponse extends Metadata {
             "success=" + success +
             ", message='" + message + '\'' +
             ", result='" + result + '\'' +
+            ", transcript='" + transcript + '\'' +
             ", segments=" + segments +
             ", resultType=" + resultType +
             ", metadataMap=" + metadataMap +

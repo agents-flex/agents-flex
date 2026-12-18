@@ -18,6 +18,7 @@ package com.agentsflex.audio.aliyun;
 import com.agentsflex.core.audio.stt.SpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextRequest;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.agentsflex.core.model.client.OkHttpClientUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
@@ -115,12 +116,27 @@ public class AliyunSpeechToTextModel implements SpeechToTextModel {
                     JSONObject json = (JSONObject) sentence;
                     String textString = json.getString("text");
                     response.addResult(textString);
+                    SpeechToTextSegment segment = new SpeechToTextSegment(textString);
+                    segment.setStartTimeMs(asLong(json.get("begin_time")));
+                    segment.setEndTimeMs(asLong(json.get("end_time")));
+                    segment.setSpeakerId(json.getString("speaker_id"));
+                    segment.setConfidence(asDouble(json.get("confidence")));
+                    response.addSegment(segment);
                 }
+                response.setTranscript(response.getResult());
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
 
         return response;
+    }
+
+    private Long asLong(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : null;
+    }
+
+    private Double asDouble(Object value) {
+        return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
 }

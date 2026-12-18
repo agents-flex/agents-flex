@@ -18,6 +18,7 @@ package com.agentsflex.audio.tencent;
 import com.agentsflex.core.audio.stt.SpeechToTextModel;
 import com.agentsflex.core.audio.stt.SpeechToTextRequest;
 import com.agentsflex.core.audio.stt.SpeechToTextResponse;
+import com.agentsflex.core.audio.stt.SpeechToTextSegment;
 import com.tencent.asr.model.AsrConfig;
 import com.tencent.asr.model.FlashRecognitionRequest;
 import com.tencent.asr.model.FlashRecognitionResponse;
@@ -66,6 +67,26 @@ public class TencentSpeechToTextModel implements SpeechToTextModel {
             FlashRecognitionResponse.FlashRecognitionResult flashRecognitionResult = flashResult.get(0);
             if (flashRecognitionResult != null) {
                 response.addResult(flashRecognitionResult.getText());
+                if (flashRecognitionResult.getSentenceList() != null
+                    && !flashRecognitionResult.getSentenceList().isEmpty()) {
+                    int sentenceIndex = 0;
+                    for (FlashRecognitionResponse.FlashRecognitionSentence sentence
+                        : flashRecognitionResult.getSentenceList()) {
+                        if (sentence == null) {
+                            continue;
+                        }
+                        SpeechToTextSegment segment = new SpeechToTextSegment(sentence.getText());
+                        segment.setId(String.valueOf(sentenceIndex++));
+                        segment.setStartTimeMs(sentence.getStartTime());
+                        segment.setEndTimeMs(sentence.getEndTime());
+                        segment.setSpeakerId(sentence.getSpeakerId() == null
+                            ? null : sentence.getSpeakerId().toString());
+                        response.addSegment(segment);
+                    }
+                } else if (flashRecognitionResult.getText() != null) {
+                    response.addSegment(new SpeechToTextSegment(flashRecognitionResult.getText()));
+                }
+                response.setTranscript(response.getResult());
             }
         } else {
             response.setSuccess(false);
