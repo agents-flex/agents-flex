@@ -85,8 +85,17 @@ public class SimpleDocumentSplitter implements DocumentSplitter {
         List<Document> chunkDocuments = new ArrayList<>();
         while (currentIndex < maxIndex) {
             int endIndex = Math.min(currentIndex + chunkSize, maxIndex);
+            // do not cut inside a surrogate pair (emoji, rare CJK), it leaves lone surrogates
+            if (endIndex < maxIndex && Character.isHighSurrogate(content.charAt(endIndex - 1))) {
+                endIndex = endIndex - 1 > currentIndex ? endIndex - 1 : endIndex + 1;
+            }
             String chunk = content.substring(currentIndex, endIndex).trim();
-            currentIndex = currentIndex + chunkSize - overlapSize;
+            currentIndex = endIndex - overlapSize;
+            if (currentIndex > 0 && currentIndex < maxIndex
+                && Character.isLowSurrogate(content.charAt(currentIndex))
+                && Character.isHighSurrogate(content.charAt(currentIndex - 1))) {
+                currentIndex++;
+            }
 
             if (chunk.isEmpty()) {
                 if (endIndex == maxIndex) {
