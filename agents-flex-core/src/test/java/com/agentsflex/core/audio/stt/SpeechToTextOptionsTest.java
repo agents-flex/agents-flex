@@ -195,7 +195,6 @@ public class SpeechToTextOptionsTest {
             fireOnError(new RuntimeException(message));
         }
 
-        @Override
         /**
          * 实现测试模型初始化入口；该模型无需连接外部识别服务。
          */
@@ -203,7 +202,6 @@ public class SpeechToTextOptionsTest {
         public void init(SpeechToTextOptions options) {
         }
 
-        @Override
         /**
          * 实现测试模型音频发送入口；测试通过显式触发事件验证派发行为。
          */
@@ -211,7 +209,6 @@ public class SpeechToTextOptionsTest {
         public void sendAudio(byte[] audioData) {
         }
 
-        @Override
         /**
          * 实现测试模型结束入口；生命周期由测试代码直接控制。
          */
@@ -219,7 +216,6 @@ public class SpeechToTextOptionsTest {
         public void finish(long timeoutMillis) {
         }
 
-        @Override
         /**
          * 实现测试模型资源关闭入口；该模型不持有外部资源。
          */

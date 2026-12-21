@@ -1,5 +1,25 @@
 # Agents-Flex ChangeLog
 
+## v2.3.5 20261221
+- feat(audio): add speech diarization metadata support
+- refactor(audio): migrate Volcengine STT to realtime protocol
+- feat(audio): add structured speech recognition segments
+- feat(audio): define streaming recognition event state
+- feat(audio): map provider STT segments to typed responses
+- docs(audio): document typed STT response fields
+- test(audio): verify streaming STT response contract
+- docs(audio): add Javadoc comments to speech-to-text models
+
+- feat(audio): 增加语音说话人分离元数据支持。
+- refactor(audio): 将火山引擎语音转文字迁移到实时协议。
+- feat(audio): 增加结构化语音识别片段。
+- feat(audio): 定义流式识别事件状态。
+- feat(audio): 将各提供方的语音识别片段映射为类型化响应。
+- docs(audio): 补充类型化语音识别响应字段的文档。
+- test(audio): 验证流式语音识别响应契约。
+- docs(audio): 为语音转文字模型添加 Javadoc 注释。
+
+
 ## v2.3.4 20261217
 - chore: update vector database packaging dependencies
 - docs(readme): simplify Traditional Chinese language label
