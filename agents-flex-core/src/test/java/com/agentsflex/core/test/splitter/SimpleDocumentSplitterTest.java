@@ -21,6 +21,8 @@ import com.agentsflex.core.document.splitter.SimpleDocumentSplitter;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
@@ -81,5 +83,37 @@ public class SimpleDocumentSplitterTest {
         assertEquals("abcd", chunks.get(0).getContent());
         assertEquals("cdef", chunks.get(1).getContent());
         assertEquals(1, splitter.split(Document.of("abc ")).size());
+    }
+
+    // a chunk boundary inside a surrogate pair leaves lone surrogates in both chunks
+    @Test
+    public void doesNotSplitSurrogatePairs() {
+        String emoji = "\uD83D\uDE00";
+        StringBuilder sb = new StringBuilder("a");
+        for (int i = 0; i < 12; i++) {
+            sb.append(emoji);
+        }
+        String content = sb.toString();
+
+        for (int overlap : new int[]{0, 1, 2}) {
+            SimpleDocumentSplitter splitter = new SimpleDocumentSplitter(4, overlap);
+            List<Document> chunks = splitter.split(Document.of(content));
+            StringBuilder joined = new StringBuilder();
+            for (Document chunk : chunks) {
+                String text = chunk.getContent();
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    if (Character.isHighSurrogate(c)) {
+                        assertTrue(i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1)));
+                        i++;
+                    } else {
+                        assertFalse(Character.isLowSurrogate(c));
+                    }
+                }
+                joined.append(text);
+            }
+            // every emoji survives intact in at least one chunk
+            assertTrue(joined.toString().replace("a", "").length() >= 12 * 2);
+        }
     }
 }
