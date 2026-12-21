@@ -10,6 +10,7 @@
 - test(audio): verify streaming STT response contract
 - docs(audio): add Javadoc comments to speech-to-text models
 
+---
 - feat(audio): 增加语音说话人分离元数据支持。
 - refactor(audio): 将火山引擎语音转文字迁移到实时协议。
 - feat(audio): 增加结构化语音识别片段。
@@ -31,6 +32,7 @@
 - fix(websearch): count Context query code points
 - feat(websearch): add Context.dev search provider
 
+---
 - chore: 更新向量数据库的打包依赖。
 - docs(readme): 简化 README 中的繁体中文语言标签。
 - feat(audio): 为阿里云、腾讯云和火山引擎添加流式语音转文字支持。
@@ -74,6 +76,7 @@
 - feat(compression): add usage-based compression and limit recovery
 - fix(document): avoid redundant overlapping tail chunks
 
+---
 - feat(chat): 支持 MiniMax M4 思考协议。
 - feat(image): 新增 MiniMax H3 文本生成图像功能。
 - feat(store): 支持在向量数据库中添加和删除集合。
@@ -129,6 +132,7 @@
 - fix(websearch): throw SearchException on Brave HTTP errors instead of silently returning an empty result
 - fix(websearch): throw SearchException on Tavily HTTP errors instead of silently returning an empty result
 
+---
 - docs(observability): 新增 Grafana 教程并完善缓存探针演示。
 - feat(ocr): 为 OCR 响应和提供方增加结构化文档模型。
 - docs(observability): 新增 Grafana 教程并完善缓存探针演示。
@@ -189,6 +193,7 @@
 - docs: clarify MCP header placeholder behavior
 - feat(graph): add graph database module with Neo4j and Nebula support
 
+---
 - docs(graph): 更新知识图谱工具文档。
 - style(graph-tools): 按照团队代码规范格式化图谱工具代码。
 - refactor(jdbc): 从 Schema 初始化逻辑中移除旧版租约列迁移处理。
@@ -244,6 +249,7 @@
 - docs(agent): update agent documentation with detailed configuration and loading guides
 - (docs): remove task planning and subagent navigation items
 
+---
 - docs(store): 说明持久化存储和显式任务执行的语义。
 - test(jdbc): 新增真实 MySQL 集成测试，并支持通过 required 标志控制是否执行。
 - refactor(agent): 移除 Worker 租约机制并简化任务执行。
@@ -295,6 +301,7 @@
 - refactor(memory): remove default methods from ChatMemory interface
 - fix(core): strip markdown code fences from tool call arguments
 
+---
 - fix(agent): 将聊天上下文传递到定时工具执行中。
 - feat(agent): 增强工具执行时的聊天上下文传递。
 - docs(agent): 新增 Agent 演示项目的使用文档。
@@ -371,6 +378,7 @@
 - feat(docs): add logo support for dark mode theme
 - actor(docsref): update VitePress theme configuration and styling
 
+---
 - refactor(memory): 移除 ChatMemory 接口中的默认方法。
 - refactor(doc-extractor): 用 ImageUtil 替换已弃用的 ImageUtils。
 - refactor(documents): 用 DocumentImagePublisher 替换 ExtractedImageHandler。
@@ -461,6 +469,7 @@
 - feat(chat): add Agent module and add file support and provider tools to OpenAI chat configuration
 - feat(chat): Add comprehensive test coverage for all new configuration options
 
+---
 - docs(website): 新增文档提取器文档并启用 MPA 模式。
 - docs: 移除英文文档文件和示例。
 - docs(community): 更新社区沟通和贡献指南。
@@ -522,6 +531,7 @@
 - refactor(image): standardize JavaDoc comments across image adapter implementations
 - feat(openai): add OpenAI image generation model adapter
 
+---
 - refactor(doc-extractor): 将文档提取功能从 core 移至独立的 Maven 模块。
 - refactor(doc-extractor): 将 File2Text API 重命名为 DocumentExtractionService、DocumentExtractor 和 DocumentExtractors。
 - test(doc-extractor): 迁移格式测试，并增加公共 API 和生命周期测试覆盖。
@@ -575,6 +585,7 @@
 - docs(skills): update file publishing documentation and tool descriptions
 - feat(demo): add console interactive demo and improve skills demo
 
+---
 - fix: 修复 Windows 环境下会话目录转换失败的问题。
 - docs(toolsearch): 为工具搜索功能补充完整文档并改进代码注释。
 - refactor(core): 重命名 StreamResponseListener 方法，使其含义更清晰。
@@ -646,6 +657,7 @@
 - test(aliyun-oss): add integration tests for Aliyun OSS skill artifact store
 - feat(skills): add AWS S3 and S3-compatible artifact store support
 
+---
 - docs(sidebar): 在文档中新增沙箱会话隔离实验指南。
 - test(sandbox): 为 AIO 和 Open Sandbox 技能运行时添加集成测试。
 - test(openai): 新增 DeepSeek API 集成测试。
@@ -692,6 +704,7 @@
 - feat(file2text): add custom image handler support for document extractors
 - feat(skills): add sandbox runtimes and enhance skill discovery
 
+---
 - feat(skills): 新增多个云服务提供方的技能制品存储支持。
 - refactor(tool): 用专用工具模块替换 tool-commons。
 - feat(skills): 为技能管理增加制品存储支持。
@@ -740,6 +753,7 @@
 - refactor(file2text): optimize BOM detection and stream handling in encoding utility
 - docs(tools): update chart config tool parameter description
 
+---
 - docs(rag): 更新 File2Text 文档，补充完整指南 Michael。
 - feat(file2text): 集成 Apache Tika 以增强文档解析支持。
 - feat(file2text): 增强文档提取能力。
@@ -797,6 +811,7 @@
 - feat: add LiteLLM as AI gateway provider
 - feat(util): add comprehensive string validation utilities and tests
 
+---
 - feat(websearch): 新增 Firecrawl 搜索提供方。
 - refactor(config): 在 McpConfig 中处理基于 URL 的传输类型回退。
 - refactor(mcp): 更新 Schema 解析逻辑，改用 Map 而非 JsonSchema 对象。
@@ -846,6 +861,7 @@
 - refactor(chat): remove default temperature value in ChatOptions
 - docs: fix duplicate words in PDF forms guide
 
+---
 - docs(audio): 新增音频流式处理与录音功能文档。
 - test(openai): 更新 OpenAI 聊天模型测试，加入上下文属性和调试日志。
 - fix(chat): 修复流式操作中的聊天上下文管理。
@@ -883,6 +899,7 @@
 - fix(subagent): correct XML formatting and improve agent tool descriptions
 - fix(core): restore polymorphic Message deserialization in ReActAgentState.fromJSON
 
+---
 - docs(chat): 新增 WebFetch 工具文档及导航入口。
 - chore: 优化 AI 识别并调用智能 Agent 名称的逻辑。
 - docs(subagent): 更新子 Agent 选择说明和错误提示。
@@ -904,6 +921,7 @@
 - feat(baidu): add Baidu Qianfan Search Provider implementation
 - refactor(tools): make ToolExecutor interceptors immutable and improve initialization
 
+---
 - docs(wiki): 扩展 Wiki 文档，说明树形结构支持。
 - feat(wiki): 为 Wiki 内容增加层级结构支持。
 - refactor(search): 将返回空列表改为适当的异常处理。
@@ -919,6 +937,7 @@
 - feat(chat): enable context attribute inheritance in continuous conversations
 - feat(chat): add context attributes support for chat operations
 
+---
 - feat(chat): 为聊天操作增加会话和账户上下文标识。
 - feat(chat): 支持连续对话继承上下文属性。
 - feat(chat): 为聊天操作增加上下文属性支持。
@@ -931,6 +950,7 @@
 - feat(demos): add websearch demo module
 - feat(websearch): add comprehensive web search functionality with multiple provider support
 
+---
 - docs(website): 更新网站文档，介绍新功能和 WebSearch 支持。
 - docs(chat): 新增 WebSearch 文档。
 - chore(demos): 更新网页搜索演示版本配置，改用 revision 属性。
@@ -965,6 +985,7 @@
 - refactor(text2sql): update SqlRewriteContext to use DataSourceInfo
 - fix(text2sql): correct table schema formatting with proper table info
 
+---
 - docs(menu): 在菜单中新增子 Agent 和 Text2SQL 拦截器入口。
 - refactor(web): 重构 HTTP 客户端工具类和网页读取提供方。
 - feat(demo): 增强 Todo 列表示例，逐步获取网页内容。
@@ -1000,6 +1021,7 @@
 - refactor(OpenAIChatRequestSpecBuilder): update tool choice condition logic
 - fix(chat): handle null responses and improve content extraction logic
 
+---
 - feat(test): 增加百炼搜索集成和提供方工具增强。
 - feat(chat): 增加提供方工具支持并增强工具序列化。
 - refactor(tool): 更新 MethodTool 参数解析并增加 override 注解。
@@ -1020,6 +1042,7 @@
 - docs(menu): add PromptTemplate to util menu and create documentation
 - feat: optimize search structure and final document generation path
 
+---
 - fix(prompt): 修正模板处理中 failOnMissingVariable 的逻辑。
 - feat(prompt): 增加缺失变量时保留表达式的选项。
 - feat(prompt): 为 PromptTemplate 增加 failOnMissingVariable 选项。
@@ -1038,6 +1061,7 @@
 - refactor(parser): replace direct JSON path evaluation with JSON utility methods
 - fix: The issue of unassigned scores returned by the ES search engine
 
+---
 - refactor(bom): 调整 BOM 依赖管理结构。
 - feat(dependencies): 增加工具和搜索引擎依赖。
 - refactor(parser): 使用 JSON 工具方法替代直接的 JSON 路径求值。
@@ -1050,6 +1074,7 @@
 - feat(wiki): add wiki module with Wiki entity and tool integration
 - refactor(skills): simplify stream mapping in SkillsTool
 
+---
 - refactor(chat): 将 needReasoningContentForToolMessage 重命名为 preserveThinkingEnable。
 - feat(wiki): 新增将 Wiki 构建为 XML 表示形式的方法。
 - feat(wiki): 新增 Wiki 模块、Wiki 实体及工具集成。
@@ -1063,6 +1088,7 @@
 - refactor(store): change document store methods visibility to protected
 - fix(milvus): correct primary key type handling in vector store
 
+---
 - feat(chat): 集成天气工具并增强位置参数支持。
 - refactor(tool): 重构方法工具的参数处理，改进数组和对象类型支持。
 - feat(milvus): 为 Milvus 增加可配置的主键类型支持。
@@ -1084,6 +1110,7 @@
 - fix: Qdrant ID conversion error by using UUID instead of raw string
 - fix: split error and index out of bounds in QdrantVectorStore
 
+---
 - test(file2text): 为文件转文本工具增加测试用例。
 - feat(image): 支持根据文件扩展名检测 MIME 类型。
 - refactor(extractor): 移除重复的文件扩展名提取方法。
@@ -1108,6 +1135,7 @@
 - refactor(milvus): rename collectionName to defaultCollectionName and update method signatures
 - refactor(store): remove partition names from SearchWrapper
 
+---
 - feat(milvus): 为 Milvus 向量存储增加自定义扩展字段支持。
 - refactor(milvus): 将 dimension 字段重命名为 defaultDimension，以明确其含义。
 - feat(milvus): 为向量存储筛选增加表达式适配器支持。
@@ -1126,6 +1154,7 @@
 - refactor(model): move chat model classes from llm package to model.chat package
 - refactor(chat): extend ChatOptions from Metadata class
 
+---
 - fix(chat): 处理 ChatOptions 构建器中的空元数据。
 - refactor(core): 在文档操作中用 putMetadata 替换 addMetadata。
 - feat(chat): 为 ChatOptions 增加元数据支持。
@@ -1151,6 +1180,7 @@
 - feat(store): add partition names support to SearchWrapper
 - refactor(document): remove score field and update metadata handling
 
+---
 - test(milvus): 更新测试集合名称并添加文档元数据。
 - test(file2text): 为通过 HTTP 获取的 XLSX 转文本增加测试用例。
 - feat(extractor): 新增 Excel 文件提取支持。
@@ -1177,6 +1207,7 @@
 - fixed: es search bug, by nottyjay 2026/3/10 13:52
 - fixed: chromadb bug, by nottyjay 2026/3/10 11:57
 
+---
 - feat(text2sql): 优化 JDBC 数据源的表结构构建逻辑。
 - refactor(core): 优化 OpenAI 聊天消息序列化器的参数处理。
 - feat(openai): 新增基于位置的天气工具功能。
@@ -1190,6 +1221,7 @@
 - feat: Search engines support element data filtering
 - feat(parser): Support latest vllm output format with multiple possible reasoning field names
 
+---
 - feat: 搜索引擎支持元素数据筛选。
 - feat(parser): 支持 vLLM 最新输出格式中的多种推理字段名称。
 
@@ -1201,6 +1233,7 @@
 - refactor(text2sql): enhance tool descriptions and parameter validation for SQL query tools
 - refactor(core): simplify tool calls check in AiMessageResponse
 
+---
 - feat(file2text): 新增文件提取编码检测工具。
 - fix(template): 更新 ChartConfigTool 的 Markdown 模板格式。
 - feat(text2sql): 新增用于数据可视化的图表配置工具。
@@ -1219,6 +1252,7 @@
 - feat(text2sql): add SQL validation and rewriting components with entity refactoring
 - chore(project): rename data module to text2sql
 
+---
 - docs(nav): 更新中文文档导航中的 Text2SQL 菜单名称。
 - refactor(text2sql-demo): 移除 Text2SQL 演示中未使用的表名配置。
 - docs(chat): 更新 Text2SQL 开发文档。
@@ -1269,6 +1303,7 @@
 - chore(samples): remove hello world sample project and related files
 - feat(tool): enhance MethodTool to automatically extract enum values from parameter types
 
+---
 - docs(readme): 更新 README，全面介绍框架概览。
 - docs(intro): 将框架定位从应用开发改为 Agent 开发。
 - docs(homepage): 首页内容更新以体现框架新特性。
