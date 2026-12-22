@@ -95,8 +95,15 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
             lastException = e;
         }
 
-        Set<String> candidates = new LinkedHashSet<>(JsonSanitizer.extractObjects(originalJson));
-        candidates.add(JsonSanitizer.completeObject(originalJson));
+        String completedJson = JsonSanitizer.completeObject(originalJson);
+        Set<String> candidates = new LinkedHashSet<>();
+        // 参数以 "{" 开头时，它本身就是（可能被截断的）参数对象，其中的嵌套对象只是字段值，
+        // 需要先尝试补全外层对象，避免把内部嵌套对象误当成整个参数返回
+        if (originalJson.startsWith("{")) {
+            candidates.add(completedJson);
+        }
+        candidates.addAll(JsonSanitizer.extractObjects(originalJson));
+        candidates.add(completedJson);
 
         for (String candidate : candidates) {
             try {

@@ -170,6 +170,22 @@ java -Dmcp.input.api-token=... -jar app.jar
 
 只配置 `url` 且没有类型时，`getTransportOrType()` 会选择 `http`。
 
+如需连接免密钥的公开 Streamable HTTP 服务验证远程接入与 `headers` 透传，可参考公开非诊断健康参考服务 [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com)（暴露 12 个只读检索与 WHO 亚太指标计算工具；请勿传输可识别个人身份的健康数据）：
+
+```json
+{
+  "mcpServers": {
+    "healthvietnam": {
+      "transport": "http-stream",
+      "url": "https://healthvietnam.com/mcp",
+      "headers": {
+        "User-Agent": "agents-flex-mcp/1.0"
+      }
+    }
+  }
+}
+```
+
 ## 生命周期
 
 `McpClientManager` 是进程内单例：

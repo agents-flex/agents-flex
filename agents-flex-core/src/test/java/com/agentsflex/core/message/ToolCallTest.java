@@ -83,6 +83,21 @@ public class ToolCallTest {
         assertEquals("pending", result.get("status"));
     }
 
+    /**
+     * 缺少结束大括号且包含嵌套对象时，应补全外层对象，而不是只返回内部的嵌套对象
+     */
+    @Test
+    public void testGetArgsMap_MissingEndBraceWithNestedObject_KeepsOuterObject() {
+        ToolCall toolCall = new ToolCall();
+        toolCall.setArguments("{\"query\":\"orders\",\"filter\":{\"status\":\"open\"}");
+        Map<String, Object> result = toolCall.getArgsMap();
+        assertNotNull(result);
+        assertEquals("orders", result.get("query"));
+        assertTrue(result.get("filter") instanceof Map);
+        assertEquals("open", ((Map<?, ?>) result.get("filter")).get("status"));
+        assertFalse(result.containsKey("status"));
+    }
+
     @Test
     public void testGetArgsMap_JavaScriptValues_ArePreservedAsStrings() {
         ToolCall toolCall = new ToolCall();
