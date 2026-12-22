@@ -19,7 +19,7 @@
 
 ### 1.2 核心特性
 
-- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline、TinyFish 等主流搜索引擎支持
+- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline、TinyFish、SearchApi 等主流搜索引擎支持
 - **领域过滤**：支持白名单（allowedDomains）和黑名单（blockedDomains）域名过滤
 - **结果格式化**：自动将搜索结果转换为 Markdown 格式，便于 LLM 理解
 - **Builder 模式**：提供流畅的 API 构建方式
@@ -82,6 +82,7 @@ graph TB
     C --> P[KeenableSearchProvider]
     C --> Q[TaplineSearchProvider]
     C --> R[TinyFishSearchProvider]
+    C --> S[SearchApiSearchProvider]
     C --> I[Custom Provider]
 
     B --> J[SearchRequest]
@@ -422,7 +423,25 @@ System.out.println(results);
 
 `allowedDomains` / `blockedDomains` 会作为 `include_domains` / `exclude_domains` 发送（合计最多 1000 个字符）。未指定地区和语言时，TinyFish 默认返回美国 / 英文结果。
 
-#### 示例 9：与 ChatModel 集成
+#### 示例 9：使用 SearchApi
+
+```java
+import com.agentsflex.websearch.WebSearchTool;
+import com.agentsflex.websearch.searchapi.SearchApiSearchProvider;
+
+// 返回 Google 搜索结果（需要 API Key：https://www.searchapi.io）
+SearchApiSearchProvider provider = new SearchApiSearchProvider(System.getenv("SEARCHAPI_API_KEY"));
+
+WebSearchTool searchTool = new WebSearchTool(provider);
+String results = searchTool.webSearch("Java 17 new features", null, null);
+System.out.println(results);
+```
+
+`allowedDomains` / `blockedDomains` 会作为查询中的 `site:` / `-site:` 运算符发送，并在返回后按真实域名再次过滤。每次搜索最多返回 10 条结果。未指定地区和语言时，默认返回美国 / 英文结果。
+
+Google 的许多链接是 `google.com/goto` 跳转链接。默认保留跳转链接，并在标题后附上网站域名。调用 `provider.setResolveLinks(true)` 后，如果结果中有跳转链接，会额外发送一次请求，尝试把它们还原为真实网址：该请求可能耗时约 30 秒，且不一定能还原全部链接，适合离线或批量任务（自定义 `OkHttpClient` 时，读取超时需大于 30 秒）。注意：`WebSearchTool` 按链接域名过滤，设置 `allowedDomains` 或屏蔽 `google.com` 时会过滤掉未还原的跳转链接，因此结果可能变少。
+
+#### 示例 10：与 ChatModel 集成
 
 ```java
 WebSearchTool searchTool = new WebSearchTool(
@@ -455,6 +474,7 @@ export OUTCRAWL_API_KEY="your-outcrawl-api-key"
 export SPECSTREAM_API_KEY="your-specstream-api-key"
 export KEENABLE_API_KEY="your-keenable-api-key"   # 可选，不设置则使用免费额度
 export TAPLINE_API_KEY="your-tapline-api-key"
+export SEARCHAPI_API_KEY="your-searchapi-api-key"
 ```
 
 
@@ -642,6 +662,7 @@ String results = tool.webSearch("Kubernetes deployment guide", null, null);
 | SpecStream | `specstream/SpecStreamSearchProvider.java` | https://specstream.ai/docs/search-api |
 | Keenable | `keenable/KeenableSearchProvider.java` | https://docs.keenable.ai/api-reference/search |
 | Tapline | `tapline/TaplineSearchProvider.java` | https://tapline.sh |
+| SearchApi | `searchapi/SearchApiSearchProvider.java` | https://www.searchapi.io/docs/google |
 
 
 
