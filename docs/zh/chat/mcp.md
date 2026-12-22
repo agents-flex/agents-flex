@@ -186,6 +186,30 @@ java -Dmcp.input.api-token=... -jar app.jar
 }
 ```
 
+如需连接要求 API 密钥的远程服务，可参考图片与视频生成服务 [Magic Hour](https://magichour.ai) 的 [MCP 服务](https://docs.magichour.ai/integration/model-context-protocol)。密钥在 [Magic Hour 开发者页面](https://magichour.ai/developer)创建。`headers` 不展开占位符，因此由应用读取环境变量后再注册：
+
+```java
+String apiKey = Objects.requireNonNull(System.getenv("MAGIC_HOUR_API_KEY"), "MAGIC_HOUR_API_KEY");
+String json = """
+    {
+      "mcpServers": {
+        "magic-hour": {
+          "transport": "http-stream",
+          "url": "https://mcp.magichour.ai/?profile=core",
+          "headers": {"Authorization": "Bearer %s"}
+        }
+      }
+    }
+    """.formatted(apiKey);
+
+McpClientManager manager = McpClientManager.getInstance();
+manager.registerFromJson(json);
+Tool generateImage = manager.getMcpTool("magic-hour", "generate_image");
+Tool waitForImage = manager.getMcpTool("magic-hour", "wait_for_image_project");
+```
+
+`generate_image` 会消耗 Magic Hour 积分，并立即返回项目 ID。结果由 `wait_for_image_project` 查询，它默认最多等待 180 秒，超过下文的 20 秒请求超时，因此应传入 `timeout_seconds: 15`，未完成时用同一个 ID 再次查询，不要重新生成。
+
 ## 生命周期
 
 `McpClientManager` 是进程内单例：
