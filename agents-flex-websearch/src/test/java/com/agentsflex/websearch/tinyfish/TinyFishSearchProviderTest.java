@@ -40,7 +40,7 @@ public class TinyFishSearchProviderTest {
         SearchRequest request = new SearchRequest();
         request.setQuery("agents flex");
         request.setMaxResults(2);
-        request.setAllowedDomains(Arrays.asList("example.com", " ", "docs.example.com"));
+        request.setAllowedDomains(Arrays.asList("example.com", " ", "https://docs.example.com/guide"));
         request.setBlockedDomains(Collections.singletonList("spam.example"));
 
         List<SearchResult> results = provider.search(request);
@@ -68,8 +68,15 @@ public class TinyFishSearchProviderTest {
 
         SearchException exception = assertThrows(SearchException.class, () -> provider.search(request("q")));
 
-        assertEquals("TinyFish Search HTTP Error: 401", exception.getMessage());
+        assertEquals("TinyFish Search HTTP Error: 401 (check the TinyFish API key)", exception.getMessage());
         assertNull(exception.getCause());
+
+        TinyFishSearchProvider refused = new TinyFishSearchProvider("tf-test", client(new StubInterceptor(403, "{}")));
+        assertEquals("TinyFish Search HTTP Error: 403 (refused by TinyFish's upstream search service)",
+            assertThrows(SearchException.class, () -> refused.search(request("q"))).getMessage());
+        TinyFishSearchProvider broke = new TinyFishSearchProvider("tf-test", client(new StubInterceptor(402, "{}")));
+        assertEquals("TinyFish Search HTTP Error: 402 (the TinyFish account has no credits left)",
+            assertThrows(SearchException.class, () -> broke.search(request("q"))).getMessage());
     }
 
     @Test
@@ -78,6 +85,28 @@ public class TinyFishSearchProviderTest {
         // The provider builds its own client from the one passed in.
         assertFalse(providerClient(provider).followRedirects());
         assertFalse(providerClient(provider).followSslRedirects());
+        assertEquals(30_000, providerClient(provider).callTimeoutMillis());
+    }
+
+    @Test
+    public void shouldNameTheTransportErrorTypeOnly() {
+        Interceptor failing = chain -> {
+            throw new java.net.SocketTimeoutException("timeout talking to api.search.tinyfish.ai");
+        };
+        TinyFishSearchProvider provider = new TinyFishSearchProvider("tf-test", client(failing));
+        SearchException exception = assertThrows(SearchException.class, () -> provider.search(request("q")));
+        assertEquals("TinyFish search failed (SocketTimeoutException)", exception.getMessage());
+        assertNull(exception.getCause());
+    }
+
+    @Test
+    public void shouldCountQueryLengthInCodePoints() {
+        StubInterceptor interceptor = new StubInterceptor(200, "{\"results\":[]}");
+        TinyFishSearchProvider provider = new TinyFishSearchProvider("tf-test", client(interceptor));
+        StringBuilder emoji = new StringBuilder();
+        for (int i = 0; i < 2000; i++) emoji.append("\uD83D\uDE00");
+        provider.search(request(emoji.toString()));
+        assertEquals(emoji.toString(), interceptor.request.url().queryParameter("query"));
     }
 
     @Test
@@ -86,7 +115,7 @@ public class TinyFishSearchProviderTest {
             TinyFishSearchProvider provider = new TinyFishSearchProvider("tf-test", client(new StubInterceptor(200, body)));
             SearchException exception = assertThrows(SearchException.class, () -> provider.search(request("q")));
             assertTrue(exception.getMessage().startsWith("Invalid TinyFish search response")
-                || exception.getMessage().equals("TinyFish search failed"));
+                || exception.getMessage().startsWith("TinyFish search failed"));
         }
     }
 

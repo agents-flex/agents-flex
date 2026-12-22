@@ -85,7 +85,7 @@ public class TinyFishSearchProvider implements SearchProvider {
         if (request == null || StringUtil.noText(request.getQuery())) {
             throw new IllegalArgumentException("query keyword is null or blank.");
         }
-        if (request.getQuery().length() > MAX_QUERY_CHARS) {
+        if (request.getQuery().codePointCount(0, request.getQuery().length()) > MAX_QUERY_CHARS) {
             throw new IllegalArgumentException("query must be at most " + MAX_QUERY_CHARS + " characters");
         }
         String include = joinDomains(request.getAllowedDomains());
@@ -110,7 +110,7 @@ public class TinyFishSearchProvider implements SearchProvider {
         String failure = "TinyFish search failed";
         try (Response response = httpClient.newCall(httpRequest).execute()) {
             if (!response.isSuccessful()) {
-                failure = "TinyFish Search HTTP Error: " + response.code();
+                failure = "TinyFish Search HTTP Error: " + response.code() + hint(response.code());
                 throw new SearchException(failure);
             }
             ResponseBody body = response.body();
@@ -120,9 +120,11 @@ public class TinyFishSearchProvider implements SearchProvider {
                 throw new SearchException(failure);
             }
             return parse((JSONArray) root.get("results"), request.getMaxResults());
-        } catch (Exception ignored) {
+        } catch (SearchException e) {
             // WebSearchTool logs the full exception, so never keep provider payloads or causes.
             throw new SearchException(failure);
+        } catch (Exception e) {
+            throw new SearchException(failure + " (" + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -145,11 +147,30 @@ public class TinyFishSearchProvider implements SearchProvider {
         return results;
     }
 
+    private static String hint(int code) {
+        switch (code) {
+            case 401:
+                return " (check the TinyFish API key)";
+            case 402:
+                return " (the TinyFish account has no credits left)";
+            case 403:
+                return " (refused by TinyFish's upstream search service)";
+            case 429:
+                return " (rate limited, try again later)";
+            default:
+                return "";
+        }
+    }
+
     private static String joinDomains(List<String> domains) {
         if (domains == null) return null;
         List<String> kept = new ArrayList<>();
         for (String domain : domains) {
-            if (StringUtil.hasText(domain)) kept.add(domain.trim());
+            if (StringUtil.noText(domain)) continue;
+            String value = domain.trim();
+            // Models often pass a URL where a domain is expected.
+            HttpUrl url = HttpUrl.parse(value.contains("://") ? value : "https://" + value);
+            kept.add(url != null ? url.host() : value);
         }
         return kept.isEmpty() ? null : String.join(",", kept);
     }
