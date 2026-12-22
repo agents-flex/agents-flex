@@ -19,7 +19,7 @@
 
 ### 1.2 核心特性
 
-- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline 等主流搜索引擎支持
+- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline、TinyFish 等主流搜索引擎支持
 - **领域过滤**：支持白名单（allowedDomains）和黑名单（blockedDomains）域名过滤
 - **结果格式化**：自动将搜索结果转换为 Markdown 格式，便于 LLM 理解
 - **Builder 模式**：提供流畅的 API 构建方式
@@ -81,6 +81,7 @@ graph TB
     C --> O[SpecStreamSearchProvider]
     C --> P[KeenableSearchProvider]
     C --> Q[TaplineSearchProvider]
+    C --> R[TinyFishSearchProvider]
     C --> I[Custom Provider]
 
     B --> J[SearchRequest]
@@ -405,7 +406,23 @@ String results = searchTool.webSearch("Java 17 new features", null, null);
 System.out.println(results);
 ```
 
-#### 示例 8：与 ChatModel 集成
+#### 示例 8：使用 TinyFish Search
+
+```java
+import com.agentsflex.websearch.WebSearchTool;
+import com.agentsflex.websearch.tinyfish.TinyFishSearchProvider;
+
+// 需要 API Key：https://agent.tinyfish.ai/api-keys
+TinyFishSearchProvider provider = new TinyFishSearchProvider(System.getenv("TINYFISH_API_KEY"));
+
+WebSearchTool searchTool = new WebSearchTool(provider);
+String results = searchTool.webSearch("Java 17 new features", null, null);
+System.out.println(results);
+```
+
+`allowedDomains` / `blockedDomains` 会作为 `include_domains` / `exclude_domains` 发送（合计最多 1000 个字符）。未指定地区和语言时，TinyFish 默认返回美国 / 英文结果。
+
+#### 示例 9：与 ChatModel 集成
 
 ```java
 WebSearchTool searchTool = new WebSearchTool(
