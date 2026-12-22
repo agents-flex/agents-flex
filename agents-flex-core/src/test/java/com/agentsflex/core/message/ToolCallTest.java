@@ -207,6 +207,21 @@ public class ToolCallTest {
     }
 
     @Test
+    public void testGetArgsMap_SingleQuotedStringEscapes_AreDecoded() {
+        ToolCall toolCall = new ToolCall();
+        toolCall.setArguments("{'text':'line1\\nline2\\tend', 'path':'C:\\\\tmp', 'quote':'it\\'s \\\"ok\\\"',"
+            + " 'unicode':'\\u4e2d\\x41', 'value': new Date()}");
+
+        Map<String, Object> result = toolCall.getArgsMap();
+
+        assertEquals("line1\nline2\tend", result.get("text"));
+        assertEquals("C:\\tmp", result.get("path"));
+        assertEquals("it's \"ok\"", result.get("quote"));
+        assertEquals("\u4e2dA", result.get("unicode"));
+        assertEquals("new Date()", result.get("value"));
+    }
+
+    @Test
     public void testGetArgsMap_MarkdownFenceWithLanguage_ParsesSuccessfully() {
         ToolCall toolCall = new ToolCall();
         toolCall.setArguments("```json\n{\"dataSourceName\":\"shixu\",\"count\":3}\n```");
