@@ -428,11 +428,61 @@ public final class JsonSanitizer {
     }
 
     /**
-     * 去掉单引号字符串的外层引号，并还原最基本的引号转义。
+     * 去掉单引号字符串的外层引号，并按 JavaScript 规则还原转义字符。
+     *
+     * <p>结果会再经过 {@link JSON#toJSONString(Object)} 重新转义，因此这里必须得到真实字符：
+     * 例如 {@code 'a\nb'} 应还原为包含换行符的字符串，而不是保留反斜杠和字母 n。
+     * 无法识别的转义按 JavaScript 的规则只保留被转义的字符本身。</p>
      */
     private static String unquote(String value) {
-        String body = value.substring(1, value.length() - 1);
-        return body.replace("\\'", "'").replace("\\\"", "\"");
+        int end = value.length() - 1;
+        StringBuilder body = new StringBuilder(end);
+        for (int i = 1; i < end; i++) {
+            char c = value.charAt(i);
+            if (c != '\\' || i + 1 >= end) {
+                body.append(c);
+                continue;
+            }
+            char next = value.charAt(++i);
+            switch (next) {
+                case 'n': body.append('\n'); break;
+                case 't': body.append('\t'); break;
+                case 'r': body.append('\r'); break;
+                case 'b': body.append('\b'); break;
+                case 'f': body.append('\f'); break;
+                case 'v': body.append('\u000B'); break;
+                case '0': body.append('\0'); break;
+                case 'u':
+                case 'x': {
+                    int digits = next == 'u' ? 4 : 2;
+                    int code = i + digits < end ? parseHex(value, i + 1, digits) : -1;
+                    if (code >= 0) {
+                        body.append((char) code);
+                        i += digits;
+                    } else {
+                        body.append(next);
+                    }
+                    break;
+                }
+                default: body.append(next);
+            }
+        }
+        return body.toString();
+    }
+
+    /**
+     * 解析指定位置的十六进制数字，存在非十六进制字符时返回 -1。
+     */
+    private static int parseHex(String text, int start, int length) {
+        int code = 0;
+        for (int i = start; i < start + length; i++) {
+            int digit = Character.digit(text.charAt(i), 16);
+            if (digit < 0) {
+                return -1;
+            }
+            code = code * 16 + digit;
+        }
+        return code;
     }
 
     /**
