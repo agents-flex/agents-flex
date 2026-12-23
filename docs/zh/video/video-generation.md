@@ -124,7 +124,7 @@ VideoResponse result = videoModel.generateAndWait(request);
 | `FAILED` | 服务商执行失败 | 是 |
 | `CANCELED` | 任务已取消 | 是 |
 | `TIMED_OUT` | 本地等待超时，云端任务可能仍在执行 | 是 |
-| `UNKNOWN` | 未知或无法映射的状态 | 否 |
+| `UNKNOWN` | 未知或无法映射的状态；查询遇到 HTTP 429 或 5xx 时也返回该状态，可继续查询 | 否 |
 
 ## 支持的生成场景
 

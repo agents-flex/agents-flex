@@ -79,7 +79,7 @@ public class GiteeVideoModel extends BaseVideoModel<GiteeVideoModelConfig> {
     @Override
     public VideoResponse getResult(String taskId) {
         if (StringUtil.noText(taskId)) return VideoResponse.error("taskId must not be empty");
-        return parseResponse(agentsFlexHttpClient.get(config.getQueryUrl(taskId), headers(false)), false);
+        return queryTask(agentsFlexHttpClient, taskId, headers(false), json -> parseResponse(json, false));
     }
 
     private Mode resolveMode(GenerateVideoRequest request) {

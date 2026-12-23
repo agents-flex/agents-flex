@@ -4,9 +4,16 @@
  */
 package com.agentsflex.core.model.video;
 
+import com.agentsflex.core.model.client.AgentsFlexHttpClient;
 import com.agentsflex.core.util.StringUtil;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * 视频模型基础实现。
@@ -72,6 +79,29 @@ public abstract class BaseVideoModel<T extends BaseVideoConfig> implements Video
      * 供应商适配器实现实际任务提交。
      */
     protected abstract VideoResponse doGenerate(GenerateVideoRequest request);
+
+    /**
+     * 查询一次任务状态。
+     * <p>
+     * HTTP 429 和 5xx 只表示本次查询失败，任务可能仍在执行，因此返回非终态的
+     * {@link VideoTaskStatus#UNKNOWN} 并保留任务 ID，调用方可以继续查询。
+     */
+    protected VideoResponse queryTask(AgentsFlexHttpClient httpClient, String taskId, Map<String, String> headers,
+                                      Function<String, VideoResponse> parser) {
+        String url = config.getQueryUrl(taskId);
+        try (Response response = httpClient.getResponse(url, headers);
+             ResponseBody body = response.body()) {
+            String content = body == null ? null : body.string();
+            if (response.code() != 429 && response.code() < 500) return parser.apply(content);
+
+            VideoResponse failedQuery = VideoResponse.error("HTTP " + response.code(), content);
+            failedQuery.setStatus(VideoTaskStatus.UNKNOWN);
+            failedQuery.setTaskId(taskId);
+            return failedQuery;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read video task status: " + url, e);
+        }
+    }
 
     /**
      * 根据请求素材推断生成方式。

@@ -112,6 +112,20 @@ public class VideoAsyncTaskHandlerTest {
     }
 
     @Test
+    public void shouldLeaveFailedStatusQueryToRetryPolicy() {
+        VideoResponse failedQuery = VideoResponse.error("HTTP 503", "busy");
+        failedQuery.setStatus(VideoTaskStatus.UNKNOWN);
+        VideoAsyncTaskHandler handler = new VideoAsyncTaskHandler("video:test",
+            model(new AtomicReference<>(), null, id -> failedQuery));
+        try {
+            handler.query(new TaskQueryParams("id"), queryContext());
+            fail("Expected IllegalStateException");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("HTTP 503"));
+        }
+    }
+
+    @Test
     public void shouldValidateConstructor() {
         VideoModel model = model(new AtomicReference<>(), null, null);
         expect(() -> new VideoAsyncTaskHandler(null, model));
