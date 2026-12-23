@@ -103,6 +103,7 @@ const mediaSidebar = [
             {text: 'HappyHorse', link: '/zh/video/happyhorse'},
             {text: '火山引擎 Seedance', link: '/zh/video/volcengine'},
             {text: 'Gitee AI', link: '/zh/video/gitee'},
+            {text: 'loopling', link: '/zh/video/loopling'},
         ]
     },
     {

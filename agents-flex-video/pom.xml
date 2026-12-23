@@ -15,5 +15,6 @@
         <module>agents-flex-video-aliyun</module>
         <module>agents-flex-video-gitee</module>
         <module>agents-flex-video-volcengine</module>
+        <module>agents-flex-video-loopling</module>
     </modules>
 </project>
