@@ -78,16 +78,21 @@ public class HtmlExtractor implements StructuredDocumentExtractor {
         ".breadcrumb", ".pager", ".pagination",
         ".share", ".social", ".like", ".subscribe",
         ".cookie", ".consent", ".banner", ".popup",
-        "[data-ad]", "[data-testid*='ad']", "[data-type='advertisement']"
+        "[data-ad]", "[data-testid~=(?<![A-Za-z])ads?(?![a-z])|Ads?(?![a-z])]",
+        "[data-testid*='advert']", "[data-testid*='header']", "[data-type='advertisement']"
     )));
 
     /**
-     * 用于识别广告、侧栏、推荐、分享和弹窗等噪音节点的 class/id 关键词。
+     * 用于识别广告、侧栏、推荐、分享和弹窗等噪音节点的 class/id 关键词，按子串匹配。
+     *
+     * <p>ad、adv、hot 等短词会出现在 heading、shadow、advanced、photo 等普通名称中，
+     * 因此只放在 {@link #ID_CLASS_PATTERN} 中按完整单词匹配；
+     * 原先仅靠 ad 命中的 advert、header、adsbygoogle 在此单独列出。</p>
      */
     private static final Set<String> CLASS_KEYWORDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        "ad", "adv", "advertisement", "banner", "sponsor",
+        "adsbygoogle", "advert", "banner", "sponsor", "header",
         "sidebar", "sider", "widget", "module", "recommend",
-        "related", "similar", "youlike", "hot", "tuijian",
+        "related", "similar", "youlike", "tuijian",
         "share", "social", "like", "follow", "subscribe",
         "cookie", "consent", "popup", "modal", "dialog",
         "footer", "nav", "breadcrumb", "pager", "pagination"
@@ -96,14 +101,14 @@ public class HtmlExtractor implements StructuredDocumentExtractor {
     /**
      * 对 class/id 进行单词边界匹配的噪音正则表达式。
      */
-    private static final Pattern ID_CLASS_PATTERN = Pattern.compile("(?i)\\b(" +
+    private static final Pattern ID_CLASS_PATTERN = Pattern.compile("(?i)(?<![a-z])(" +
         String.join("|",
-            "ad", "adv", "advertisement", "banner", "sponsor",
+            "ad", "ads", "adv", "adbox", "adslot", "advertisement", "banner", "sponsor", "hot", "hotlist",
             "sidebar", "sider", "widget", "module", "tuijian",
             "share", "social", "like", "follow", "subscribe",
             "cookie", "consent", "popup", "modal", "dialog",
             "footer", "nav", "breadcrumb", "pager", "pagination"
-        ) + ")\\b"
+        ) + ")(?![a-z])"
     );
 
     /**
@@ -311,8 +316,8 @@ public class HtmlExtractor implements StructuredDocumentExtractor {
             }
 
             // 匹配正则模式
-            if (ID_CLASS_PATTERN.matcher(classes).find() ||
-                ID_CLASS_PATTERN.matcher(id).find()) {
+            if (ID_CLASS_PATTERN.matcher(splitCamelCase(el.className())).find() ||
+                ID_CLASS_PATTERN.matcher(splitCamelCase(el.id())).find()) {
                 el.remove();
                 continue;
             }
@@ -322,6 +327,16 @@ public class HtmlExtractor implements StructuredDocumentExtractor {
                 stack.push(child);
             }
         }
+    }
+
+    /**
+     * 在驼峰边界插入连字符，使 {@code leftAd}、{@code ADContainer} 中的短关键词可按完整单词匹配。
+     *
+     * @param value class 或 id 属性值
+     * @return 拆分后的属性值
+     */
+    private static String splitCamelCase(String value) {
+        return value.replaceAll("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-");
     }
 
 
