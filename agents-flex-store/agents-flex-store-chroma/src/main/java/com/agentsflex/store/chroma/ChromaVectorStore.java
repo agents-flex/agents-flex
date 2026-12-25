@@ -51,6 +51,9 @@ public class ChromaVectorStore extends DocumentStore {
     private static final int MAX_RETRIES = 3;
     private static final long RETRY_INTERVAL_MS = 1000;
     private static final String TITLE_METADATA_KEY = "__agentsflex_document_title";
+    private static final String SPACE_METADATA_KEY = "hnsw:space";
+    private static final String SPACE_COSINE = "cosine";
+    private static final String SPACE_L2 = "l2";
 
     private static final String BASE_API = "/api/v2";
 
@@ -178,6 +181,13 @@ public class ChromaVectorStore extends DocumentStore {
      * 根据collectionName查询Collection ID
      */
     private String getCollectionId(String collectionName) throws IOException {
+        return getCollection(collectionName).get("id").toString();
+    }
+
+    /**
+     * 根据collectionName查询Collection
+     */
+    private Map<String, Object> getCollection(String collectionName) throws IOException {
         String collectionsUrl = buildCollectionsUrl();
         Map<String, String> headers = createHeaders();
 
@@ -207,7 +217,7 @@ public class ChromaVectorStore extends DocumentStore {
         // 查找指定名称的集合
         for (Map<String, Object> collection : collections) {
             if (collection.containsKey("name") && collectionName.equals(collection.get("name"))) {
-                return collection.get("id").toString();
+                return collection;
             }
         }
 
@@ -221,6 +231,9 @@ public class ChromaVectorStore extends DocumentStore {
 
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("name", collectionName);
+        // Chroma 默认使用平方 L2 距离。这里通过 metadata 指定余弦距离，因为 0.5.x/0.6.x 会拒绝
+        // configuration 写法，而 metadata 写法在 0.5.x 到 1.x 都有效。
+        requestBody.put("metadata", Collections.singletonMap(SPACE_METADATA_KEY, SPACE_COSINE));
 
         String jsonRequestBody = safeJsonSerialize(requestBody);
 
@@ -467,10 +480,10 @@ public class ChromaVectorStore extends DocumentStore {
                 logger.debug("Search with filter condition: {}", where);
             }
 
-            String collectionId = getCollectionId(collectionName);
+            Map<String, Object> collection = getCollection(collectionName);
 
             // 构建包含tenant和database的完整URL
-            String collectionUrl = buildCollectionUrl(collectionId, "query");
+            String collectionUrl = buildCollectionUrl(collection.get("id").toString(), "query");
 
             Map<String, String> headers = createHeaders();
 
@@ -492,7 +505,7 @@ public class ChromaVectorStore extends DocumentStore {
             }
 
             // 解析结果
-            return parseSearchResults(responseMap, wrapper);
+            return parseSearchResults(responseMap, wrapper, distanceSpace(collection));
         } catch (Exception e) {
             throw e instanceof StoreException ? (StoreException) e
                 : new StoreException("Search failed: " + e.getMessage(), e);
@@ -511,7 +524,44 @@ public class ChromaVectorStore extends DocumentStore {
         return doSearch(wrapper, options);
     }
 
-    private List<Document> parseSearchResults(Map<String, Object> responseMap, SearchWrapper wrapper) {
+    /**
+     * 读取集合实际使用的距离类型。
+     *
+     * <p>旧版本以及从旧版本升级的集合，configuration_json 可能仍显示默认的 l2，但实际生效的是
+     * metadata 中的 {@code hnsw:space}，因此取两者中第一个非 l2 的值。</p>
+     */
+    static String distanceSpace(Map<String, Object> collection) {
+        Object configuration = collection.get("configuration_json");
+        List<Object> spaces = Arrays.asList(
+            valueOf(collection.get("metadata"), SPACE_METADATA_KEY),
+            valueOf(valueOf(configuration, "hnsw"), "space"),
+            valueOf(valueOf(configuration, "spann"), "space"),
+            valueOf(valueOf(configuration, "hnsw_configuration"), "space"));
+        for (Object space : spaces) {
+            if (space != null && !SPACE_L2.equals(space)) {
+                return space.toString();
+            }
+        }
+        return SPACE_L2;
+    }
+
+    private static Object valueOf(Object map, String key) {
+        return map instanceof Map ? ((Map<?, ?>) map).get(key) : null;
+    }
+
+    /**
+     * 将 Chroma 距离转换为 0 到 1 的分数，分数越大越相似。
+     */
+    static float toScore(double distance, String space) {
+        if (SPACE_L2.equals(space)) {
+            // 平方 L2 距离没有上限，与其他 Store 一致使用 1 / (1 + distance)
+            return (float) (1.0d / (1.0d + Math.max(0.0d, distance)));
+        }
+        // cosine 和 ip 的距离都是 1 - 相似度
+        return (float) Math.max(0.0d, Math.min(1.0d, 1.0d - distance));
+    }
+
+    private List<Document> parseSearchResults(Map<String, Object> responseMap, SearchWrapper wrapper, String space) {
         try {
             List<String> ids = extractResultsFromNestedList(responseMap, "ids");
             List<String> documents = extractResultsFromNestedList(responseMap, "documents");
@@ -549,10 +599,7 @@ public class ChromaVectorStore extends DocumentStore {
 
                 // 设置相似度分数（距离越小越相似）
                 if (distances != null && i < distances.size()) {
-                    float score = 1.0f - distances.get(i).floatValue();
-                    // 确保分数在合理范围内
-                    score = Math.max(0, Math.min(1, score));
-                    doc.setScore(score);
+                    doc.setScore(toScore(distances.get(i), space));
                 }
                 if (wrapper.getMinScore() == null || doc.getScore() == null
                     || doc.getScore() >= wrapper.getMinScore()) {
