@@ -380,11 +380,12 @@ public class SkillsTool {
          * @return Skill 加载工具
          */
         public Tool build() {
+            final SkillRuntime configuredRuntime = this.runtime;
             final List<Skill> configuredSkills = Collections.unmodifiableList(new ArrayList<>(this.skills));
             // Validate Runtime Config references without activating the Runtime.
             new SkillPreparationRequest(configuredSkills, skillRuntimeConfigs);
             final PreparedSkillResolver preparedSkills = new PreparedSkillResolver(
-                runtime, skillRuntimeConfigs);
+                configuredRuntime, skillRuntimeConfigs);
             String skillsXml = configuredSkills.stream().map(Skill::toXml).collect(Collectors.joining("\n"));
             return Tool.builder()
                 .name("skill")
@@ -408,7 +409,7 @@ public class SkillsTool {
                     if (skill != null) {
                         Skill runtimeSkill = preparedSkills.resolve(skill);
                         return String.format("Runtime: %s\nBase directory for this skill: %s\n\n%s",
-                            runtime.getName(), runtimeSkill.getBasePath(), runtimeSkill.getContent());
+                            configuredRuntime.getName(), runtimeSkill.getBasePath(), runtimeSkill.getContent());
                     }
 
                     return "Skill not found: " + command;
