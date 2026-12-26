@@ -25,6 +25,7 @@ import com.agentsflex.skill.file.PublishedFile;
 import com.agentsflex.skill.local.LocalSkillRuntime;
 import com.agentsflex.skill.tools.SkillRuntimeFilePublishTools;
 import com.agentsflex.skill.tools.SkillRuntimeSearchTools;
+import com.agentsflex.skill.tools.SkillRuntimeFileTools;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -288,6 +289,31 @@ public class SkillRuntimeTest {
 
         assertFalse(result, result.contains("Valid for:"));
         assertFalse(result, result.contains("temporary link"));
+    }
+
+    @Test
+    public void readHandlesIntegerOverflowInLineRange() {
+
+        RecordingRuntime runtime = new RecordingRuntime();
+
+        runtime.fileSystem.writeText(
+            "/runtime/test.txt",
+            "first\nsecond\nthird"
+        );
+
+        SkillRuntimeFileTools tools =
+            new SkillRuntimeFileTools(runtime);
+
+        String result = tools.read(
+            "/runtime/test.txt",
+            2,
+            Integer.MAX_VALUE
+        );
+
+        assertTrue(result.contains("Showing lines 2-3 of 3"));
+        assertTrue(result.contains("second"));
+        assertTrue(result.contains("third"));
+        assertFalse(result.contains("first"));
     }
 
     @Test
