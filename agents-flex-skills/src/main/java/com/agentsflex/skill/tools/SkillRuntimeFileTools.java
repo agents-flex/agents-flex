@@ -163,13 +163,14 @@ public class SkillRuntimeFileTools {
                 return "Error: old_string appears " + occurrences
                     + " times. Use a more specific string or set replace_all=true.";
             }
+            int firstMatch = original.indexOf(oldString);
             String replacement = newString == null ? "" : newString;
             String updated = Boolean.TRUE.equals(replaceAll)
                 ? original.replace(oldString, replacement)
-                : replaceFirst(original, oldString, replacement);
+                : original.substring(0, firstMatch) + replacement + original.substring(firstMatch + oldString.length());
             files.writeText(filePath, updated);
             return "The file " + filePath + " was updated in " + runtime.getName() + " runtime.\n"
-                + editSnippet(updated, replacement);
+                + editSnippet(updated, firstMatch);
         } catch (RuntimeException e) {
             return "Error editing file in " + runtime.getName() + " runtime: " + e.getMessage();
         }
@@ -185,18 +186,12 @@ public class SkillRuntimeFileTools {
         return count;
     }
 
-    private static String replaceFirst(String text, String oldValue, String newValue) {
-        int index = text.indexOf(oldValue);
-        return text.substring(0, index) + newValue + text.substring(index + oldValue.length());
-    }
-
-    private static String editSnippet(String content, String inserted) {
+    private static String editSnippet(String content, int editOffset) {
         String[] lines = content.split("\\r?\\n", -1);
         int match = 0;
-        if (!inserted.isEmpty()) {
-            int characterIndex = content.indexOf(inserted);
-            if (characterIndex >= 0) {
-                match = content.substring(0, characterIndex).split("\\r?\\n", -1).length - 1;
+        for(int i = 0; i < editOffset; i++){
+            if(content.charAt(i) == '\n'){
+                match++;
             }
         }
         int start = Math.max(0, match - 3);
