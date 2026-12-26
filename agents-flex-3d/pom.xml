@@ -17,5 +17,6 @@
         <module>agents-flex-3d-meshy</module>
         <module>agents-flex-3d-tencent-tokenhub</module>
         <module>agents-flex-3d-gitee</module>
+        <module>agents-flex-3d-tripo</module>
     </modules>
 </project>

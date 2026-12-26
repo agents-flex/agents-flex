@@ -23,7 +23,7 @@
 | 阿里云百炼 Tripo | 官方文档提供 Tripo-H3.1、Tripo-P1.0 的文生、单图、多图生成 API，异步创建任务后轮询。任务 ID 有效期 24 小时，输出可包含 GLB/PBR 模型 URL。百炼模型目录还列出贴图、分割、补全、重拓扑、格式转换、绑骨和动画重定向等 Tripo 能力。当前生成文档标注北京地域。 | 建议作为首发 provider。`agents-flex-3d-aliyun` 可以先覆盖生成与查询，后续将后处理能力设计成独立操作接口。不要将 3D 端点套进视频模型类型，尽管当前 URL 路径中包含 `video-generation`。 |
 | 火山方舟 Seed3D / 影眸 | 官方 `创建 3D 生成任务` API 提供异步创建和查询。当前文档列出 Doubao Seed3D 图生 3D，另有影眸 `hyper3d-gen2-260112` 支持文生/图生及 GLB、OBJ、STL、FBX、USDZ。任务数据或产物有服务端保留期限，需在响应/文档说明并建议及时下载。 | 建议纳入首发或紧随阿里云。`agents-flex-3d-volcengine` 独立封装火山方舟鉴权、模型 ID 和任务查询。模型能力表需按具体模型区分，不能把一个模型支持的文本输入推广到整个 provider。 |
 | Meshy | 官方 API v2 提供 text-to-3D、image-to-3D 等异步任务。生成结果可包含多种模型格式，任务通过 `/openapi/v2/tasks/{id}` 查询，结果位于 `output`。 | 已新增 `agents-flex-3d-meshy`，支持文生、单图生、多格式请求及结果查询。模型 ID 可由请求覆盖，默认使用 `latest`，避免绑定到短期版本名。当前环境尚无 Meshy API Key，真实调用验收待配置凭据。 |
-| Tripo 官方 API | 官方 v3 提供文本、图片、多视图生成和任务查询。完成结果包含模型下载地址。具体的端点、文件保留期和账号开通条件应以当前开发者文档为准。 | 如果需要直接接 Tripo 而非通过阿里云百炼，可单独增加 `agents-flex-3d-tripo`。请求/响应结构与百炼 Tripo 不同，不能视作同一个 HTTP 适配器。 |
+| Tripo 官方 API | 官方 v3 提供文本、图片、多视图生成和任务查询。完成结果包含模型下载地址。具体的端点、文件保留期和账号开通条件应以当前开发者文档为准。 | 已新增 [`agents-flex-3d-tripo`](tripo.md)，使用官方密钥和独立的生成、文件上传及任务查询接口。已完成离线协议验证，真实调用待配置密钥。 |
 | 腾讯 HY-3D / TokenHub | 当前文档已更新到 HY-3D-3.6，提供异步生成任务和任务查询。 | 已新增 `agents-flex-3d-tencent-tokenhub`，实现提交和查询。已用 `TENCENT_TOKEN_HUB_API_KEY` 完成文本生成、轮询和 GLB 下载校验。腾讯云旧 Secret ID/Secret Key 不会被当作 TokenHub Bearer Token。 |
 | Gitee AI 模力方舟 | 托管图生 3D 接口支持 Hunyuan3D-2、Hi3DGen 和 Idol。输入单张图片后异步查询结果。 | 已新增 [`agents-flex-3d-gitee`](gitee-validation.md)，按模型区分纹理、输出格式和高斯泼溅参数。 |
 | Hyper3D Rodin | 提供商业化 3D 生成服务，是候选供应商。接入前需以当前官方开发者文档验证可申请 API、可用端点、模型格式、商用和区域约束。 | 暂列候选，不纳入 MVP 承诺。 |
@@ -67,6 +67,7 @@ agents-flex-3d (聚合 POM)
 ├── agents-flex-3d-volcengine
 ├── agents-flex-3d-meshy
 ├── agents-flex-3d-gitee
+├── agents-flex-3d-tripo
 └── agents-flex-3d-tencent-tokenhub
 ```
 

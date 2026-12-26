@@ -330,6 +330,11 @@
                 <artifactId>agents-flex-3d-gitee</artifactId>
                 <version>${revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.agentsflex</groupId>
+                <artifactId>agents-flex-3d-tripo</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <!--3d model end-->
 
             <!--ocr model start-->
