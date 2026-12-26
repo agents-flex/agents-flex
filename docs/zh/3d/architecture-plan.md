@@ -24,8 +24,8 @@
 | 火山方舟 Seed3D / 影眸 | 官方 `创建 3D 生成任务` API 提供异步创建和查询。当前文档列出 Doubao Seed3D 图生 3D，另有影眸 `hyper3d-gen2-260112` 支持文生/图生及 GLB、OBJ、STL、FBX、USDZ。任务数据或产物有服务端保留期限，需在响应/文档说明并建议及时下载。 | 建议纳入首发或紧随阿里云。`agents-flex-3d-volcengine` 独立封装火山方舟鉴权、模型 ID 和任务查询。模型能力表需按具体模型区分，不能把一个模型支持的文本输入推广到整个 provider。 |
 | Meshy | 官方 API v2 提供 text-to-3D、image-to-3D 等异步任务。生成结果可包含多种模型格式，任务通过 `/openapi/v2/tasks/{id}` 查询，结果位于 `output`。 | 已新增 `agents-flex-3d-meshy`，支持文生、单图生、多格式请求及结果查询。模型 ID 可由请求覆盖，默认使用 `latest`，避免绑定到短期版本名。当前环境尚无 Meshy API Key，真实调用验收待配置凭据。 |
 | Tripo 官方 API | 官方 v3 提供文本、图片、多视图生成和任务查询。完成结果包含模型下载地址。具体的端点、文件保留期和账号开通条件应以当前开发者文档为准。 | 如果需要直接接 Tripo 而非通过阿里云百炼，可单独增加 `agents-flex-3d-tripo`。请求/响应结构与百炼 Tripo 不同，不能视作同一个 HTTP 适配器。 |
-| 腾讯 HY-3D / TokenHub | HY-3D-3.1/3.0 支持文生、图生、多视图、白模和草图等生成能力。TokenHub 文档提供新一代接入说明，接口采用异步任务，支持 OBJ/GLB 默认文件组和可选单一结果格式。腾讯旧混元生 3D 专项接口文档已标注预下线，且产品能力正在迁移至 TokenHub。 | 面向国内用户的候选。应基于 TokenHub 当前 API Key、路径、任务响应格式单独实现，不复用旧腾讯云专项接口。 |
-| Gitee AI 模力方舟 | Gitee AI 上能找到 `tencent/Hunyuan3D-Omni` 模型资源。公开资料也介绍了模型广场 API 和模型引擎，但本次未找到该 3D 模型可直接调用的托管式生成端点、任务查询协议和输出资产合同。模型资源页本身不等于可用的托管推理 API。 | 暂列待验证。确认模型是否已上架可调用 API、模型引擎是否能部署该模型以及实际输入/输出协议后，再判断做 `agents-flex-3d-gitee`，或由用户自建推理服务后接入通用 HTTP provider。 |
+| 腾讯 HY-3D / TokenHub | 当前文档已更新到 HY-3D-3.6，提供异步生成任务和任务查询。 | 已新增 `agents-flex-3d-tencent-tokenhub`，实现提交和查询。当前 `.env` 没有 TokenHub 专用 API Key，真实 API 测试待配置。腾讯云旧 Secret ID/Secret Key 不会被当作 TokenHub Bearer Token。 |
+| Gitee AI 模力方舟 | 模型引擎可部署 Transformers、Diffusers 或自定义模型，并提供受保护的推理 API。Hunyuan3D-Omni 模型资源页没有可直接调用的公共 3D 任务端点和结果协议。 | 本阶段不新增固定 Gitee provider。`.env` 中虽有 Gitee API Key，但没有已部署的模型引擎 URL/ID。拿到部署端点及其 3D 请求/结果格式后，可用通用 provider 接入。 |
 | Hyper3D Rodin | 提供商业化 3D 生成服务，是候选供应商。接入前需以当前官方开发者文档验证可申请 API、可用端点、模型格式、商用和区域约束。 | 暂列候选，不纳入 MVP 承诺。 |
 | 自托管 Hunyuan3D 等开源模型 | 可在自有 GPU 环境部署推理服务，控制力更强，但要自行承担 GPU、推理并发、模型分发和运维。它不等同于托管 API。 | 作为后续 `agents-flex-3d-selfhosted` provider 方向评估，先测部署成本和许可。 |
 

@@ -320,6 +320,11 @@
                 <artifactId>agents-flex-3d-meshy</artifactId>
                 <version>${revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.agentsflex</groupId>
+                <artifactId>agents-flex-3d-tencent-tokenhub</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <!--3d model end-->
 
             <!--ocr model start-->

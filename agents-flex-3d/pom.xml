@@ -15,5 +15,6 @@
         <module>agents-flex-3d-aliyun</module>
         <module>agents-flex-3d-volcengine</module>
         <module>agents-flex-3d-meshy</module>
+        <module>agents-flex-3d-tencent-tokenhub</module>
     </modules>
 </project>
