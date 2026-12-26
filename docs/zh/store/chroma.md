@@ -123,6 +123,21 @@ SearchWrapper query = new SearchWrapper()
 
 Chroma metadata 过滤不支持 NULL。IN/NOT IN 不能为空，值必须是字符串、数字或 Boolean 等 Chroma 支持的标量。
 
+## 相似度与 score
+
+Store 自动创建的 Collection 使用余弦距离。查询时会读取 Collection 实际使用的距离类型，再换算 score：
+
+| Collection 距离类型 | Chroma 距离 | Agents-Flex score |
+| --- | --- | --- |
+| `cosine`（自动创建时的默认值） | `1 - cosine similarity` | `1 - distance`，限制在 0 到 1 |
+| `l2` | 平方 L2 距离 | `1 / (1 + distance)` |
+| `ip` | `1 - inner product` | `1 - distance`，限制在 0 到 1 |
+
+早期版本自动创建的 Collection 使用 Chroma 默认的 `l2`，创建后不能修改。需要余弦 score 时，应新建 Collection
+并重新写入文档。向量没有归一化时，`l2` 的 score 通常很小，也建议这样迁移。
+
+`minScore` 在 topK 结果上过滤。不同距离类型的分值分布不同，阈值必须用真实数据校准。
+
 ## Collection 路由
 
 ```java

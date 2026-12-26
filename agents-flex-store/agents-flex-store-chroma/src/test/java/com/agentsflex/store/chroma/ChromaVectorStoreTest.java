@@ -21,6 +21,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -112,6 +113,62 @@ public class ChromaVectorStoreTest {
     }
 
     @Test
+    public void shouldScoreNewCollectionByCosineSimilarity() {
+        ChromaVectorStore store = newStore(true);
+        StoreOptions options = StoreOptions.ofCollectionName(collectionName());
+        assertTrue(store.doStore(Arrays.asList(
+            document("unit", "unit", "Unit", 0.6f, 0.8f),
+            document("long", "long", "Long", 6, 8),
+            document("far", "far", "Far", 0, 1)), options).isSuccess());
+
+        List<Document> results = store.doSearch(vectorSearch().minScore(0.5), options);
+
+        assertEquals(2, results.size());
+        for (Document result : results) {
+            assertNotEquals("far", result.getId());
+            assertEquals(0.6f, result.getScore(), 0.0001f);
+        }
+    }
+
+    @Test
+    public void shouldScoreExistingL2CollectionByDistance() {
+        ChromaVectorStore store = newStore(true);
+        String collection = collectionName();
+        StoreOptions options = StoreOptions.ofCollectionName(collection);
+        // 旧版本创建集合时只传 name，因此使用 Chroma 默认的平方 L2 距离
+        createCollection("{\"name\":\"" + collection + "\"}");
+        assertTrue(store.doStore(Arrays.asList(
+            document("unit", "unit", "Unit", 0.6f, 0.8f),
+            document("far", "far", "Far", 0, 1),
+            document("long", "long", "Long", 6, 8)), options).isSuccess());
+
+        List<Document> results = search(store, options);
+        assertEquals(3, results.size());
+        assertEquals("unit", results.get(0).getId());
+        assertEquals(1 / 1.8f, results.get(0).getScore(), 0.0001f);
+        assertEquals("far", results.get(1).getId());
+        assertEquals(1 / 3f, results.get(1).getScore(), 0.0001f);
+        assertEquals("long", results.get(2).getId());
+        assertEquals(1 / 90f, results.get(2).getScore(), 0.0001f);
+
+        results = store.doSearch(vectorSearch().minScore(0.5), options);
+        assertEquals(1, results.size());
+        assertEquals("unit", results.get(0).getId());
+    }
+
+    @Test
+    public void shouldKeepScoreOfExistingCosineCollection() {
+        ChromaVectorStore store = newStore(true);
+        String collection = collectionName();
+        StoreOptions options = StoreOptions.ofCollectionName(collection);
+        createCollection("{\"name\":\"" + collection + "\",\"metadata\":{\"hnsw:space\":\"cosine\"}}");
+        assertTrue(store.doStore(Arrays.asList(
+            document("unit", "unit", "Unit", 0.6f, 0.8f)), options).isSuccess());
+
+        assertEquals(0.6f, search(store, options).get(0).getScore(), 0.0001f);
+    }
+
+    @Test
     public void shouldUpsertWithoutDeleteAndRestoreTitle() {
         ChromaVectorStore store = newStore(true);
         StoreOptions options = StoreOptions.ofCollectionName(collectionName());
@@ -170,6 +227,12 @@ public class ChromaVectorStoreTest {
         config.setCollectionName(collectionName());
         config.setAutoCreateCollection(autoCreate);
         return new ChromaVectorStore(config);
+    }
+
+    private void createCollection(String body) {
+        AgentsFlexHttpClient.getDefault().post(BASE_URL
+                + "/api/v2/tenants/default_tenant/databases/default_database/collections",
+            Collections.singletonMap("Content-Type", "application/json"), body);
     }
 
     private String collectionName() {
