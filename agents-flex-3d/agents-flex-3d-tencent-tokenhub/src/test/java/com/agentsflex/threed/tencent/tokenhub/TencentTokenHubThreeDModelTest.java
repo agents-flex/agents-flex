@@ -11,6 +11,7 @@ import org.junit.Test;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -69,6 +70,69 @@ public class TencentTokenHubThreeDModelTest {
         assertTrue(
             client.payload.contains(
                 "\"multi_view_images\":[{\"view_type\":\"left\",\"view_image_url\":\"https://example.test/cup-side.png\"}]"));
+        assertFalse(client.payload.contains("viewTypes"));
+
+        // 全部图像放入列表时，第一张仍为正面，第二张应与第二个视角配对。
+        request.setReferenceImage(null);
+        request.setReferenceImages(java.util.Arrays.asList(
+            Image.ofUrl("https://example.test/front.png"), Image.ofUrl("https://example.test/side.png")));
+        assertFalse(model.generate(request).isError());
+        assertTrue(client.payload.contains("\"image_url\":\"https://example.test/front.png\""));
+        assertTrue(client.payload.contains("\"view_image_url\":\"https://example.test/side.png\""));
+    }
+
+    /**
+     * 按真实响应模拟连续两次不回显任务编号的查询，确保整个等待期间始终使用提交编号。
+     */
+    @Test
+    public void pollsUntilCompletedWithoutEchoedTaskId() {
+        RecordingClient client = new RecordingClient() {
+            /** 记录已经调用的查询次数，首次返回运行中，第二次返回资产。 */
+            private int queries;
+
+            /** 区分提交和查询接口，验证查询请求始终携带原任务编号。 */
+            @Override
+            public String post(String url, Map<String, String> headers, String payload) {
+                if (url.endsWith("/submit")) return "{\"id\":\"job-1\"}";
+                assertTrue(payload.contains("\"id\":\"job-1\""));
+                if (++queries == 1) return "{\"request_id\":\"r1\",\"status\":\"in_progress\"}";
+                return "{\"request_id\":\"r2\",\"status\":\"completed\",\"data\":["
+                    + "{\"type\":\"glb\",\"url\":\"https://asset.test/model.glb\","
+                    + "\"preview_image_url\":\"https://asset.test/model.png\"}]}";
+            }
+        };
+        GenerateThreeDRequest request = new GenerateThreeDRequest();
+        request.setPrompt("blue mug");
+        ThreeDResponse result = new TencentTokenHubThreeDModel(config(), client)
+            .generateAndWait(request, 2000, 1);
+        assertEquals(ThreeDTaskStatus.SUCCEEDED, result.getStatus());
+        assertEquals("job-1", result.getTaskId());
+        assertEquals("https://asset.test/model.png", result.getAssets().get(0).getThumbnailUrl());
+    }
+
+    /**
+     * 验证嵌套结果、错误对象和缺失必要字段的响应不会触发类型转换异常或空结果成功。
+     */
+    @Test
+    public void handlesNestedResultsAndMalformedResponses() {
+        RecordingClient client = new RecordingClient();
+        TencentTokenHubThreeDModel model = new TencentTokenHubThreeDModel(config(), client);
+        client.postResponse = "{\"data\":{\"status\":\"success\",\"result_files\":["
+            + "{\"type\":\"stl\",\"url\":\"https://asset.test/model.stl\"}]}}";
+        assertEquals("model/stl", model.getResult("job").getAssets().get(0).getMimeType());
+        client.postResponse = "{\"error\":{\"code\":\"Denied\",\"message\":\"invalid key\"}}";
+        ThreeDResponse failed = model.getResult("job");
+        assertEquals("Denied", failed.getErrorCode());
+        assertEquals(ThreeDTaskStatus.FAILED, failed.getStatus());
+        assertEquals("job", failed.getTaskId());
+        client.postResponse = "{\"code\":\"InvalidArgument\"}";
+        assertTrue(model.getResult("job").isError());
+        client.postResponse = "{\"status\":\"completed\",\"data\":[]}";
+        assertTrue(model.getResult("job").isError());
+        client.postResponse = "{\"status\":\"queued\"}";
+        assertTrue(model.generate(new GenerateThreeDRequest()).isError());
+        client.postResponse = "<html>";
+        assertTrue(model.getResult("job").isError());
     }
 
     /**

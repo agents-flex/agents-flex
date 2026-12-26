@@ -15,6 +15,7 @@ import com.alibaba.fastjson2.JSONObject;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -64,9 +65,11 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
         if (!request.getTargetFormats().isEmpty()) {
             if (request.getTargetFormats().size() > 1)
                 return ThreeDResponse.error("Tencent TokenHub accepts one result format per task");
-            payload.put("result_format", request.getTargetFormats().get(0).toUpperCase());
+            payload.put("result_format", request.getTargetFormats().get(0).toUpperCase(Locale.ROOT));
         }
         payload.putAll(request.getOptions());
+        // viewTypes 仅用于在本地组装多视图列表，不能作为额外参数发往服务端。
+        payload.remove("viewTypes");
 
         if (mode == ThreeDGenerationMode.IMAGE_TO_3D) {
             Image image =
@@ -106,13 +109,9 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
             payload.put("image_url", frontImage.getUrl());
             // 多视图接口将首图作为主图，余下图片与对应 viewTypes 按索引配对。
             JSONArray views = new JSONArray();
+            int offset = request.getReferenceImage() == null ? 0 : 1;
             for (int i = 1; i < count; i++) {
-                Image image =
-                    i == 0 && request.getReferenceImage() != null
-                        ? request.getReferenceImage()
-                        : request
-                        .getReferenceImages()
-                        .get(i - (request.getReferenceImage() == null ? 0 : 1));
+                Image image = request.getReferenceImages().get(i - offset);
                 if (image == null || !StringUtil.hasText(image.getUrl())) {
                     return ThreeDResponse.error(
                         "Tencent TokenHub multi-view requires URL images for every view");
@@ -124,9 +123,13 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
             }
             payload.put("multi_view_images", views);
         }
-        return parse(
+        ThreeDResponse submitted = parse(
             httpClient.post(
                 config.getEndpoint() + config.getRequestPath(), headers(), payload.toJSONString()));
+        if (!submitted.isTerminal() && !StringUtil.hasText(submitted.getTaskId())) {
+            return ThreeDResponse.error("TokenHub did not return a task id");
+        }
+        return submitted;
     }
 
     /**
@@ -140,9 +143,12 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
         JSONObject payload = new JSONObject();
         payload.put("id", taskId);
         payload.put("model", config.getModel());
-        return parse(
+        ThreeDResponse response = parse(
             httpClient.post(
                 config.getEndpoint() + config.getQueryPath(), headers(), payload.toJSONString()));
+        // 真实查询响应只包含本次调用的 request_id，后续轮询必须继续使用提交时的任务编号。
+        if (!StringUtil.hasText(response.getTaskId())) response.setTaskId(taskId);
+        return response;
     }
 
     /**
@@ -164,45 +170,45 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
         try {
             root = JSON.parseObject(raw);
         } catch (Exception e) {
-            return ThreeDResponse.error("Invalid JSON response: " + raw);
+            return ThreeDResponse.error("Invalid JSON response");
         }
         if (root == null) return ThreeDResponse.error("Invalid JSON response");
-        if (root.containsKey("code") && root.getIntValue("code") != 0) {
+        String code = root.getString("code");
+        if (StringUtil.hasText(code) && !"0".equals(code)) {
             String message = root.getString("message");
             return ThreeDResponse.error(
-                String.valueOf(root.get("code")),
-                message == null ? "Tencent TokenHub request failed" : message);
+                code, StringUtil.hasText(message) ? message : "Tencent TokenHub request failed");
         }
-        JSONObject dataObject = root.getJSONObject("data");
+        // data 可能是扁平结果数组，也可能是包装任务状态和 result_files 的对象。
+        Object data = root.get("data");
+        JSONObject details = data instanceof JSONObject ? (JSONObject) data : root;
         ThreeDResponse response = new ThreeDResponse();
         response.setTaskId(root.getString("id"));
-        if (response.getTaskId() == null) response.setTaskId(root.getString("task_id"));
-        if (dataObject != null) {
-            response.setTaskId(
-                dataObject.getString("task_id") == null
-                    ? response.getTaskId()
-                    : dataObject.getString("task_id"));
-            response.setErrorCode(dataObject.getString("error_code"));
-            response.setErrorMessage(dataObject.getString("error_message"));
+        if (!StringUtil.hasText(response.getTaskId())) {
+            response.setTaskId(root.getString("task_id"));
         }
-        JSONObject error = root.getJSONObject("error");
-        if (error != null) {
-            response.setErrorCode(error.getString("code"));
-            response.setErrorMessage(error.getString("message"));
+        if (StringUtil.hasText(details.getString("task_id"))) {
+            response.setTaskId(details.getString("task_id"));
         }
-        response.setStatus(
-            mapStatus(
-                root.getString("status") == null && dataObject != null
-                    ? dataObject.getString("status")
-                    : root.getString("status")));
+        String status = root.getString("status");
+        response.setStatus(mapStatus(status == null ? details.getString("status") : status));
+        response.setErrorCode(details.getString("error_code"));
+        response.setErrorMessage(details.getString("error_message"));
+        Object error = root.get("error");
+        if (error instanceof JSONObject) {
+            response.setErrorCode(((JSONObject) error).getString("code"));
+            response.setErrorMessage(((JSONObject) error).getString("message"));
+            response.setStatus(ThreeDTaskStatus.FAILED);
+        } else if (error instanceof String && StringUtil.hasText((String) error)) {
+            response.setErrorMessage((String) error);
+            response.setStatus(ThreeDTaskStatus.FAILED);
+        }
         if (response.getStatus() == ThreeDTaskStatus.FAILED) response.setError(true);
-        // 兼容创建任务响应和查询响应中的两种结果数组结构。
-        JSONArray results = root.getJSONArray("data");
-        if (results == null && dataObject != null) results = dataObject.getJSONArray("result_files");
+        JSONArray results = data instanceof JSONArray ? (JSONArray) data : details.getJSONArray("result_files");
         if (results != null) {
             for (int i = 0; i < results.size(); i++) {
+                if (!(results.get(i) instanceof JSONObject)) continue;
                 JSONObject result = results.getJSONObject(i);
-                if (result == null) continue;
                 String url = result.getString("url");
                 String format = result.getString("type");
                 if (StringUtil.hasText(url)) {
@@ -213,6 +219,12 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
                     response.addAsset(asset);
                 }
             }
+        }
+        // 成功任务必须包含可下载的文件，避免调用方将空响应当作有效模型。
+        if (response.getStatus() == ThreeDTaskStatus.SUCCEEDED && response.getAssets().isEmpty()) {
+            response.setStatus(ThreeDTaskStatus.FAILED);
+            response.setError(true);
+            response.setErrorMessage("TokenHub completed without result files");
         }
         response.putMetadata("provider.response", root);
         return response;
@@ -235,7 +247,9 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
      */
     private ThreeDTaskStatus mapStatus(String status) {
         if (status == null) return ThreeDTaskStatus.UNKNOWN;
-        switch (status.toUpperCase()) {
+        switch (status.toUpperCase(Locale.ROOT)) {
+            case "SUBMITTED":
+                return ThreeDTaskStatus.SUBMITTED;
             case "PENDING":
             case "QUEUED":
                 return ThreeDTaskStatus.QUEUED;
