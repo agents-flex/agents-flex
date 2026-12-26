@@ -16,12 +16,15 @@
 package com.agentsflex.skill.runtime;
 
 import com.agentsflex.core.model.chat.tool.Tool;
+import com.agentsflex.core.model.chat.tool.ToolScanner;
 import com.agentsflex.skill.Skill;
 import com.agentsflex.skill.SkillsTool;
 import com.agentsflex.skill.file.FilePublishRequest;
 import com.agentsflex.skill.file.FilePublisher;
 import com.agentsflex.skill.file.PublishedFile;
 import com.agentsflex.skill.local.LocalSkillRuntime;
+import com.agentsflex.skill.tools.SkillRuntimeFilePublishTools;
+import com.agentsflex.skill.tools.SkillRuntimeSearchTools;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -38,6 +41,7 @@ import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
@@ -159,6 +163,41 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void grepKeepsScanningFilesWhenOnlyOffsetIsProvided() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        runtime.fileSystem.writeText("/runtime/other.txt", "unrelated");
+        runtime.fileSystem.writeText("/runtime/a.txt", "alpha");
+        runtime.fileSystem.writeText("/runtime/b.txt", "alpha again");
+        runtime.fileSystem.writeText("/runtime/c.txt", "alpha");
+        Tool grep = tool(ToolScanner.scan(new SkillRuntimeSearchTools(runtime)), "grep");
+        Map<String, Object> args = new HashMap<>();
+        args.put("pattern", "alpha");
+        args.put("offset", 1);
+
+        assertEquals("/runtime/b.txt\n/runtime/c.txt", grep.invoke(args));
+    }
+
+    @Test
+    public void grepPagesMatchingLinesWithoutIntegerOverflow() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        runtime.fileSystem.writeText("/runtime/a.txt", "alpha 1\nalpha 2\nalpha 3");
+        Tool grep = tool(ToolScanner.scan(new SkillRuntimeSearchTools(runtime)), "grep");
+        Map<String, Object> args = new HashMap<>();
+        args.put("pattern", "alpha");
+        args.put("outputMode", "content");
+        args.put("offset", 1);
+
+        String remaining = "/runtime/a.txt:2:  alpha 2\n/runtime/a.txt:3:  alpha 3";
+        assertEquals(remaining, grep.invoke(args));
+        args.put("headLimit", Integer.MAX_VALUE);
+        assertEquals(remaining, grep.invoke(args));
+        args.put("headLimit", 1);
+        assertEquals("/runtime/a.txt:2:  alpha 2", grep.invoke(args));
+        args.put("offset", Integer.MAX_VALUE);
+        assertEquals("", grep.invoke(args));
+    }
+
+    @Test
     public void configuredFilePublisherAddsToolAndPublishesRuntimeStream() throws Exception {
         File skillDirectory = temporaryFolder.newFolder("attachment-skill");
         Files.write(new File(skillDirectory, "SKILL.md").toPath(),
@@ -169,6 +208,7 @@ public class SkillRuntimeTest {
         final AtomicReference<FilePublishRequest> captured = new AtomicReference<>();
         final ByteArrayOutputStream publishedContent = new ByteArrayOutputStream();
 
+        long expiresAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1);
         FilePublisher publisher = new FilePublisher() {
             @Override
             public PublishedFile publish(FilePublishRequest request) {
@@ -187,7 +227,7 @@ public class SkillRuntimeTest {
                     .fileName(request.getFileName())
                     .contentType(request.getContentType())
                     .contentLength(request.getContentLength())
-                    .expiresAt(1893456000000L)
+                    .expiresAt(expiresAt)
                     .build();
             }
         };
@@ -220,9 +260,34 @@ public class SkillRuntimeTest {
         assertEquals("application/vnd.openxmlformats-officedocument.presentationml.presentation",
             captured.get().getContentType());
         assertEquals(18, captured.get().getContentLength());
-        assertTrue(result.toString().contains("https://files.example.test/attachments/runtime-report.pptx"));
-        assertTrue(result.toString().contains("Valid for:"));
-        assertTrue(result.toString().contains("this is a temporary link"));
+        String publishResult = result.toString();
+        assertTrue(publishResult.contains("https://files.example.test/attachments/runtime-report.pptx"));
+        assertTrue(publishResult.contains("Valid for: 1 day"));
+        assertTrue(publishResult.contains("this is a temporary link"));
+        assertFalse(publishResult.contains(Long.toString(expiresAt)));
+    }
+
+    @Test
+    public void publishResultRoundsNearlySevenDaysToSevenDays() {
+        long expiresAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(7) - 1000L;
+        String result = publishWithExpiry(expiresAt);
+
+        assertTrue(result, result.contains("Valid for: 7 days\n"));
+    }
+
+    @Test
+    public void publishResultMarksExpiredLink() {
+        String result = publishWithExpiry(System.currentTimeMillis() - 1000L);
+
+        assertTrue(result, result.contains("Valid for: expired"));
+    }
+
+    @Test
+    public void publishResultOmitsValidityWhenExpiryIsUnknown() {
+        String result = publishWithExpiry(null);
+
+        assertFalse(result, result.contains("Valid for:"));
+        assertFalse(result, result.contains("temporary link"));
     }
 
     @Test
@@ -429,6 +494,19 @@ public class SkillRuntimeTest {
         assertFalse(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, ".env").toPath()));
         assertFalse(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, "credentials.json").toPath()));
         assertTrue(SkillRuntimeFiles.shouldUploadFile(root.toPath(), new File(root, "SKILL.md").toPath()));
+    }
+
+    private static String publishWithExpiry(Long expiresAt) {
+        RecordingRuntime runtime = new RecordingRuntime();
+        String path = "/runtime/output/report.txt";
+        runtime.fileSystem.writeText(path, "report-bytes");
+        FilePublisher publisher = request -> PublishedFile.builder()
+            .url("https://files.example.test/attachments/report.txt")
+            .expiresAt(expiresAt)
+            .build();
+        String result = new SkillRuntimeFilePublishTools(runtime, publisher).publishFile(path, null, null);
+        assertTrue(result, result.contains("https://files.example.test/attachments/report.txt"));
+        return result;
     }
 
     private static Tool tool(List<Tool> tools, String name) {
