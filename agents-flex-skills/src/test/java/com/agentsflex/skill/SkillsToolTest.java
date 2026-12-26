@@ -168,6 +168,32 @@ public class SkillsToolTest {
     }
 
     @Test
+    public void builtToolKeepsItsRuntimeWhenBuilderIsReused() throws Exception {
+        createSkill("pdf", "PDF documents");
+        RecordingRuntime first = new RecordingRuntime();
+        RecordingRuntime second = new RecordingRuntime() {
+            @Override
+            public String getName() {
+                return "second";
+            }
+        };
+        SkillsTool.Builder builder = SkillsTool.builder()
+            .addSkillsDirectory(temporaryFolder.getRoot().getAbsolutePath());
+        Tool firstTool = builder.runtime(first).build();
+        Tool secondTool = builder.runtime(second).build();
+        Map<String, Object> command = Collections.<String, Object>singletonMap("command", "pdf");
+
+        String firstResult = firstTool.invoke(command).toString();
+        assertEquals(1, first.prepareCalls);
+        assertEquals(0, second.prepareCalls);
+        assertTrue(firstResult, firstResult.startsWith("Runtime: " + first.getName() + "\n"));
+
+        String secondResult = secondTool.invoke(command).toString();
+        assertEquals(1, second.prepareCalls);
+        assertTrue(secondResult, secondResult.startsWith("Runtime: " + second.getName() + "\n"));
+    }
+
+    @Test
     public void successfulPreparationIsCachedPerSkill() throws Exception {
         createSkill("pdf", "PDF documents");
         RecordingRuntime runtime = new RecordingRuntime();
