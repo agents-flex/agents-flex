@@ -63,8 +63,13 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
             List<?> viewTypes = (List<?>) viewTypeValue;
             int count = request.getReferenceImages().size() + (request.getReferenceImage() == null ? 0 : 1);
             if (viewTypes.size() != count) return ThreeDResponse.error("options.viewTypes must contain one view type for each reference image");
+            Image frontImage = request.getReferenceImage() != null ? request.getReferenceImage() : request.getReferenceImages().get(0);
+            if (frontImage == null || !StringUtil.hasText(frontImage.getUrl())) {
+                return ThreeDResponse.error("Tencent TokenHub multi-view requires the front view as a public image URL");
+            }
+            payload.put("image_url", frontImage.getUrl());
             JSONArray views = new JSONArray();
-            for (int i = 0; i < count; i++) {
+            for (int i = 1; i < count; i++) {
                 Image image = i == 0 && request.getReferenceImage() != null ? request.getReferenceImage() : request.getReferenceImages().get(i - (request.getReferenceImage() == null ? 0 : 1));
                 if (image == null || !StringUtil.hasText(image.getUrl())) {
                     return ThreeDResponse.error("Tencent TokenHub multi-view requires URL images for every view");

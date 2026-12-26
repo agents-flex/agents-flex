@@ -54,7 +54,8 @@ public class TencentTokenHubThreeDModelTest {
 
         request.addOption("viewTypes", java.util.Arrays.asList("front", "left"));
         assertEquals("img-task", model.generate(request).getTaskId());
-        assertTrue(client.payload.contains("\"multi_view_images\":[{\"view_type\":\"front\",\"view_image_url\":\"https://example.test/cup.png\"},{\"view_type\":\"left\",\"view_image_url\":\"https://example.test/cup-side.png\"}]"));
+        assertTrue(client.payload.contains("\"image_url\":\"https://example.test/cup.png\""));
+        assertTrue(client.payload.contains("\"multi_view_images\":[{\"view_type\":\"left\",\"view_image_url\":\"https://example.test/cup-side.png\"}]"));
     }
 
     @Test
