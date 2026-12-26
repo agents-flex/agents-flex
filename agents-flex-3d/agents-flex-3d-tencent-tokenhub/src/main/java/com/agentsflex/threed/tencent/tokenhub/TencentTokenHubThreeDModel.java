@@ -39,7 +39,7 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
         payload.put("prompt", request.getPrompt());
         if (StringUtil.hasText(request.getNegativePrompt())) payload.put("negative_prompt", request.getNegativePrompt());
         if (request.getTexture() != null) payload.put("generate_type", request.getTexture() ? "Normal" : "Geometry");
-        if (request.getPbr() != null) payload.put("pbr", request.getPbr());
+        if (request.getPbr() != null) payload.put("enable_pbr", request.getPbr());
         if (request.getPolygonCount() != null) payload.put("face_count", request.getPolygonCount());
         if (!request.getTargetFormats().isEmpty()) {
             if (request.getTargetFormats().size() > 1) return ThreeDResponse.error("Tencent TokenHub accepts one result format per task");
@@ -63,21 +63,15 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
             List<?> viewTypes = (List<?>) viewTypeValue;
             int count = request.getReferenceImages().size() + (request.getReferenceImage() == null ? 0 : 1);
             if (viewTypes.size() != count) return ThreeDResponse.error("options.viewTypes must contain one view type for each reference image");
-            Image frontImage = request.getReferenceImage() != null ? request.getReferenceImage() : request.getReferenceImages().get(0);
-            String frontValue = frontImage.getUrlOrBase64();
-            if (!StringUtil.hasText(frontValue)) return ThreeDResponse.error("Tencent TokenHub requires a front view image URL or data");
-            if (frontValue.startsWith("data:")) {
-                int comma = frontValue.indexOf(',');
-                payload.put("image_base64", comma >= 0 ? frontValue.substring(comma + 1) : frontValue);
-            } else {
-                payload.put("image_url", frontValue);
-            }
             JSONArray views = new JSONArray();
-            for (int i = 1; i < count; i++) {
-                Image image = request.getReferenceImage() != null ? request.getReferenceImages().get(i - 1) : request.getReferenceImages().get(i);
+            for (int i = 0; i < count; i++) {
+                Image image = i == 0 && request.getReferenceImage() != null ? request.getReferenceImage() : request.getReferenceImages().get(i - (request.getReferenceImage() == null ? 0 : 1));
+                if (image == null || !StringUtil.hasText(image.getUrl())) {
+                    return ThreeDResponse.error("Tencent TokenHub multi-view requires URL images for every view");
+                }
                 JSONObject view = new JSONObject();
                 view.put("view_type", viewTypes.get(i));
-                view.put("view_image_url", image.getUrlOrBase64());
+                view.put("view_image_url", image.getUrl());
                 views.add(view);
             }
             payload.put("multi_view_images", views);
@@ -121,6 +115,11 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
             response.setErrorCode(dataObject.getString("error_code"));
             response.setErrorMessage(dataObject.getString("error_message"));
         }
+        JSONObject error = root.getJSONObject("error");
+        if (error != null) {
+            response.setErrorCode(error.getString("code"));
+            response.setErrorMessage(error.getString("message"));
+        }
         response.setStatus(mapStatus(root.getString("status") == null && dataObject != null ? dataObject.getString("status") : root.getString("status")));
         if (response.getStatus() == ThreeDTaskStatus.FAILED) response.setError(true);
         JSONArray results = root.getJSONArray("data");
@@ -134,6 +133,7 @@ public class TencentTokenHubThreeDModel extends BaseThreeDModel<TencentTokenHubT
                 if (StringUtil.hasText(url)) {
                     ThreeDAsset asset = ThreeDAsset.ofUrl(url, format);
                     asset.setMimeType(url.toLowerCase().contains(".zip") ? "application/zip" : mimeType(format));
+                    asset.setThumbnailUrl(result.getString("preview_image_url"));
                     response.addAsset(asset);
                 }
             }

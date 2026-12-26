@@ -21,6 +21,7 @@ public class TencentTokenHubThreeDModelTest {
         GenerateThreeDRequest request = new GenerateThreeDRequest();
         request.setPrompt("a simple ceramic cup");
         request.setTexture(false);
+        request.setPbr(true);
         request.addTargetFormat("GLB");
         ThreeDResponse submitted = model.generate(request);
         assertEquals("task-1", submitted.getTaskId());
@@ -28,6 +29,7 @@ public class TencentTokenHubThreeDModelTest {
         assertEquals("https://tokenhub.tencentmaas.com/v1/api/3d/submit", client.url);
         assertEquals("Bearer test-token", client.headers.get("Authorization"));
         assertTrue(client.payload.contains("\"generate_type\":\"Geometry\""));
+        assertTrue(client.payload.contains("\"enable_pbr\":true"));
 
         client.postResponse = "{\"id\":\"task-1\",\"status\":\"completed\",\"data\":[{\"type\":\"GLB\",\"url\":\"https://asset.test/model.zip\"}]}";
         ThreeDResponse result = model.getResult("task-1");
@@ -49,6 +51,10 @@ public class TencentTokenHubThreeDModelTest {
         assertTrue(client.payload.contains("\"image_url\":\"https://example.test/cup.png\""));
         request.addReferenceImage(Image.ofUrl("https://example.test/cup-side.png"));
         assertTrue(model.generate(request).getErrorMessage().contains("viewTypes"));
+
+        request.addOption("viewTypes", java.util.Arrays.asList("front", "left"));
+        assertEquals("img-task", model.generate(request).getTaskId());
+        assertTrue(client.payload.contains("\"multi_view_images\":[{\"view_type\":\"front\",\"view_image_url\":\"https://example.test/cup.png\"},{\"view_type\":\"left\",\"view_image_url\":\"https://example.test/cup-side.png\"}]"));
     }
 
     @Test
