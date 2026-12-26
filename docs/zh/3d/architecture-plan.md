@@ -25,7 +25,7 @@
 | Meshy | 官方 API v2 提供 text-to-3D、image-to-3D 等异步任务。生成结果可包含多种模型格式，任务通过 `/openapi/v2/tasks/{id}` 查询，结果位于 `output`。 | 已新增 `agents-flex-3d-meshy`，支持文生、单图生、多格式请求及结果查询。模型 ID 可由请求覆盖，默认使用 `latest`，避免绑定到短期版本名。当前环境尚无 Meshy API Key，真实调用验收待配置凭据。 |
 | Tripo 官方 API | 官方 v3 提供文本、图片、多视图生成和任务查询。完成结果包含模型下载地址。具体的端点、文件保留期和账号开通条件应以当前开发者文档为准。 | 如果需要直接接 Tripo 而非通过阿里云百炼，可单独增加 `agents-flex-3d-tripo`。请求/响应结构与百炼 Tripo 不同，不能视作同一个 HTTP 适配器。 |
 | 腾讯 HY-3D / TokenHub | 当前文档已更新到 HY-3D-3.6，提供异步生成任务和任务查询。 | 已新增 `agents-flex-3d-tencent-tokenhub`，实现提交和查询。已用 `TENCENT_TOKEN_HUB_API_KEY` 完成文本生成、轮询和 GLB 下载校验。腾讯云旧 Secret ID/Secret Key 不会被当作 TokenHub Bearer Token。 |
-| Gitee AI 模力方舟 | 模型引擎可部署 Transformers、Diffusers 或自定义模型，并提供受保护的推理 API。Hunyuan3D-Omni 模型资源页没有可直接调用的公共 3D 任务端点和结果协议。 | 本阶段不新增固定 Gitee provider。`.env` 中虽有 Gitee API Key，但没有已部署的模型引擎 URL/ID。拿到部署端点及其 3D 请求/结果格式后，可用通用 provider 接入。 |
+| Gitee AI 模力方舟 | 托管图生 3D 接口支持 Hunyuan3D-2 和 Hi3DGen。输入单张图片后异步查询结果。 | 已新增 [`agents-flex-3d-gitee`](gitee-validation.md)，按模型区分纹理和输出格式。 |
 | Hyper3D Rodin | 提供商业化 3D 生成服务，是候选供应商。接入前需以当前官方开发者文档验证可申请 API、可用端点、模型格式、商用和区域约束。 | 暂列候选，不纳入 MVP 承诺。 |
 | 自托管 Hunyuan3D 等开源模型 | 可在自有 GPU 环境部署推理服务，控制力更强，但要自行承担 GPU、推理并发、模型分发和运维。它不等同于托管 API。 | 作为后续 `agents-flex-3d-selfhosted` provider 方向评估，先测部署成本和许可。 |
 
@@ -39,8 +39,8 @@
 - [火山方舟创建 3D 生成任务 API](https://docs.volcengine.com/docs/ark/create-3d-generation-task-api?lang=zh)
 - [Tripo API 快速开始](https://developers.tripo3d.ai/en/docs/quick-start)
 - [Tripo API 功能总览](https://developers.tripo3d.com/en/docs/introduction)
-- [Gitee AI Hunyuan3D-Omni 模型资源](https://ai.gitee.com/hf-models/tencent/Hunyuan3D-Omni)
-- [Gitee AI 模型引擎](https://ai.gitee.com/solutions/model-engine)
+- [模力方舟 3D 大模型](https://www.moark.com/docs/products/apis/3d/)
+- [模力方舟模型广场](https://moark.com/serverless-api#3D-generation)
 - [腾讯云混元生 3D 产品概述](https://cloud.tencent.com/document/product/1804/120696)
 - [腾讯云 TokenHub HY-3D 3.1/3.0 调用指南](https://cloud.tencent.com/document/product/1823/137181)
 - [腾讯云旧专项接口调整公告](https://cloud.tencent.com/announce/detail/2403)
@@ -66,7 +66,7 @@ agents-flex-3d (聚合 POM)
 ├── agents-flex-3d-aliyun
 ├── agents-flex-3d-volcengine
 ├── agents-flex-3d-meshy
-├── agents-flex-3d-tripo
+├── agents-flex-3d-gitee
 └── agents-flex-3d-tencent-tokenhub
 ```
 
@@ -133,7 +133,7 @@ agents-flex-3d (聚合 POM)
 
 ### 阶段三：腾讯 TokenHub 与 Gitee AI 验证
 
-按 TokenHub HY-3D 当前官方指南实现独立 provider，优先适配国内账号和区域。把旧专项 API 作为预下线接口排除，不因名称相似而复用旧协议。同时验证 Gitee AI Hunyuan3D-Omni 是否有正式托管推理端点，没有的话仅记录自托管适配路径。
+按 TokenHub HY-3D 当前官方指南实现独立 provider，优先适配国内账号和区域。把旧专项 API 作为预下线接口排除，不因名称相似而复用旧协议。模力方舟使用托管的异步图生 3D 接口，按模型分别验证提交、排队、生成和产物下载。
 
 ### 阶段四：处理型 API 与自托管
 
