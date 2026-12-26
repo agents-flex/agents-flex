@@ -129,7 +129,7 @@ agents-flex-3d (聚合 POM)
 
 ### 阶段二：火山方舟与 Meshy
 
-接入火山方舟 3D API，验证 Seed3D/影眸各模型的能力差异和任务查询。随后接入 Meshy v2，覆盖国际 API 与多格式结果。补齐 provider 能力查询。
+接入火山方舟 Seed3D 图生 3D API，验证任务查询和 ZIP 资产结果。Seed3D 的文本输入只用于 `subdivisionlevel`、`fileformat` 参数命令，本身不提供文生 3D，因此适配器明确拒绝文生请求。随后接入 Meshy v2，覆盖国际 API 与多格式结果。补齐 provider 能力查询。
 
 ### 阶段三：腾讯 TokenHub 与 Gitee AI 验证
 

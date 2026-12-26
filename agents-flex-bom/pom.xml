@@ -163,6 +163,10 @@
             <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-3d-aliyun</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-3d-volcengine</artifactId>
+        </dependency>
         <!--3d model end-->
 
         <!--ocr model start-->

@@ -13,5 +13,6 @@
     <packaging>pom</packaging>
     <modules>
         <module>agents-flex-3d-aliyun</module>
+        <module>agents-flex-3d-volcengine</module>
     </modules>
 </project>
