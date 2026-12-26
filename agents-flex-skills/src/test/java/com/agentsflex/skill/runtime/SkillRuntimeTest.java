@@ -25,6 +25,7 @@ import com.agentsflex.skill.file.PublishedFile;
 import com.agentsflex.skill.local.LocalSkillRuntime;
 import com.agentsflex.skill.tools.SkillRuntimeFilePublishTools;
 import com.agentsflex.skill.tools.SkillRuntimeSearchTools;
+import com.agentsflex.skill.tools.SkillRuntimeShellTools;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -465,6 +466,54 @@ public class SkillRuntimeTest {
         assertFalse(entriesByPath.get(nestedFile.toPath().toAbsolutePath().normalize().toString()).isDirectory());
     }
 
+    @Test
+    public void longOutputPreservesExitCodeAndStderr() {
+
+        String stdout = String.join(
+            "", Collections.nCopies(40000, "x")
+        );
+
+        RecordingRuntime runtime = new RecordingRuntime() {
+            @Override
+            public SkillExecutionResult execute(
+                SkillExecutionRequest request
+            ) {
+                return new SkillExecutionResult(
+                    1, stdout, "Build failed", false
+                );
+            }
+        };
+
+        String result = new SkillRuntimeShellTools(runtime)
+            .bash("test", null, null);
+
+        assertTrue(result.contains("Build failed"));
+        assertTrue(result.contains("Exit code: 1"));
+        assertTrue(result.contains("output truncated"));
+        assertTrue(result.length() <= 30000);
+    }
+    @Test
+    public void longOutputPreservesTimeoutMessage(){
+        String stdout = String.join(
+            "", Collections.nCopies(40000, "x")
+        );
+
+        RecordingRuntime runtime = new RecordingRuntime() {
+            @Override
+            public SkillExecutionResult execute(
+                SkillExecutionRequest request
+            ){
+                return new SkillExecutionResult(
+                    -1, stdout, "", true
+                );
+            }
+        };
+
+        String result = new SkillRuntimeShellTools(runtime).bash("test", null, null);
+        assertTrue(result.contains("Command timed out"));
+        assertTrue(result.contains("output truncated"));
+        assertTrue(result.length() <= 30000);
+    }
     @Test
     public void runtimeFileCanBeReadAsBytesAndDownloadedToLocalPath() throws Exception {
         byte[] expected = new byte[]{0, 1, 2, 3, 127, (byte) 255};
