@@ -8,8 +8,9 @@
 | --- | --- | --- | --- |
 | Hunyuan3D-2 | `HUNYUAN_3D_2` | GLB | `setTexture`，以及 `num_inference_steps`、`octree_resolution`、`guidance_scale` |
 | Hi3DGen | `HI_3D_GEN` | GLB 或 STL | 用 `addTargetFormat("STL")` 选择 STL，默认 GLB |
+| Idol | `IDOL` | PLY 高斯泼溅 | `mode`、`steps`、`num_gaussians`、`cfg_strength`、`rescale_t`、`crop_margin` |
 
-默认使用 Hunyuan3D-2，纹理默认开启。两个模型均使用 `setSeed` 指定随机种子。扩展参数通过 `addOption` 设置，仅传递上表对应模型的标量选项。每次只能选择一种输出格式。接口仅接受单张图片，不支持纯文本、多视图、提示词、PBR 或面数设置。
+默认使用 Hunyuan3D-2，纹理默认开启。三个模型均使用 `setSeed` 指定随机种子。扩展参数通过 `addOption` 设置，仅传递上表对应模型的标量选项。每次只能选择一种输出格式。接口仅接受单张图片，不支持纯文本、多视图、提示词、PBR 或面数设置。
 
 ## Maven 依赖
 
@@ -57,13 +58,15 @@ if (result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
 - `generate(request)` 将图片作为 multipart 表单的 `image` 文件上传到 `POST https://api.moark.com/v1/async/image-to-3d`。保存响应中的 `taskId`，便于稍后查询。
 - `getResult(taskId)` 调用 `GET https://api.moark.com/v1/task/{taskId}`。实测 `waiting` 表示排队，`in_progress` 表示运行中，此时起止时间可能为空。成功后从 `output.file_url` 提取资产，请及时下载。
 - `generateAndWait` 默认每 10 秒查询一次，最多等待 30 分钟。本地超时后可用原任务编号继续查询，重新提交可能重复计费。
-- 格式依据实际文件路径判断。Hi3DGen 的表单始终传 `type=glb`，用 `file_format` 区分 GLB 与 STL。
+- 格式依据实际文件路径判断。Hi3DGen 的表单始终传 `type=glb`，用 `file_format` 区分 GLB 与 STL。Idol 的表单同样按照平台示例传 `type=glb`。
 
 ## 验证
 
 已使用真实凭据完成 Hunyuan3D-2 的带纹理及无纹理 GLB、Hi3DGen 的 GLB 及 STL 下载。GLB 校验版本、文件长度、网格和纹理声明，二进制 STL 校验三角面数与文件长度的一致性。
 
-默认构建只执行离线测试。运行真实生成前，将本地 `.env` 中的 `GITEE_APIKEY` 导入测试进程，并显式开启真实调用。以下命令将生成四份资产，可能产生费用。
+Idol 已验证提交和排队查询。2026-12-26 的真实任务在 30 分钟内未开始执行，PLY 下载和文件内容尚未完成验收。可通过下表的任务号参数复查已有任务。
+
+默认构建只执行离线测试。运行真实生成前，将本地 `.env` 中的 `GITEE_APIKEY` 导入测试进程，并显式开启真实调用。以下命令将生成五份资产，可能产生费用。
 
 ```bash
 mvn -pl agents-flex-3d/agents-flex-3d-gitee -am test \
@@ -78,5 +81,6 @@ mvn -pl agents-flex-3d/agents-flex-3d-gitee -am test \
 | 混元默认纹理 GLB | `verifiesHunyuanTexture` | `-Dgitee.task.Hunyuan3D-2.texture.glb` |
 | Hi3DGen 网格 | `verifiesHi3DGenGlb` | `-Dgitee.task.Hi3DGen.glb` |
 | Hi3DGen 二进制 STL | `verifiesHi3DGenStl` | `-Dgitee.task.Hi3DGen.stl` |
+| Idol 高斯泼溅 | `verifiesIdol` | `-Dgitee.task.Idol.ply` |
 
-模型和参数参考 [3D 大模型文档](https://www.moark.com/docs/products/apis/3d/)、[Hunyuan3D-2](https://moark.com/serverless-api?model=Hunyuan3D-2) 和 [Hi3DGen](https://moark.com/serverless-api?model=Hi3DGen) 各自的 API 示例。
+模型和参数参考 [3D 大模型文档](https://www.moark.com/docs/products/apis/3d/)、[Hunyuan3D-2](https://moark.com/serverless-api?model=Hunyuan3D-2)、[Hi3DGen](https://moark.com/serverless-api?model=Hi3DGen) 和 [Idol](https://moark.com/serverless-api?model=Idol) 各自的 API 示例。

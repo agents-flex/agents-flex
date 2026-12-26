@@ -61,6 +61,22 @@ public class GiteeThreeDModelIntegrationTest {
     }
 
     /**
+     * 以平台示例的渲染图模式验证 Idol 的高斯泼溅输出。
+     */
+    @Test
+    public void verifiesIdol() throws InterruptedException {
+        GenerateThreeDRequest request = request(GiteeThreeDModels.IDOL);
+        request.setSeed(42);
+        request.addOption("mode", "synthetic");
+        request.addOption("steps", 50);
+        request.addOption("num_gaussians", 262144);
+        request.addOption("cfg_strength", 3);
+        request.addOption("rescale_t", 3);
+        request.addOption("crop_margin", -1);
+        verify(request, "ply");
+    }
+
+    /**
      * 所有模型使用相同的公开参考图，便于比较服务端的输出类型。
      */
     private GenerateThreeDRequest request(String model) {
@@ -129,9 +145,14 @@ public class GiteeThreeDModelIntegrationTest {
                 assertNotNull("Missing textures", scene.getJSONArray("textures"));
                 assertFalse(scene.getJSONArray("textures").isEmpty());
             }
-        } else {
+        } else if ("stl".equals(format)) {
             // 二进制 STL 在 80 字节头部后声明三角面数，每个三角面占 50 字节。
             assertEquals(bytes.length, 84L + 50L * header.getInt(80));
+        } else {
+            String prefix = new String(bytes, 0, Math.min(bytes.length, 2048), StandardCharsets.US_ASCII);
+            assertTrue(prefix.startsWith("ply"));
+            assertTrue(prefix.contains("element vertex "));
+            assertTrue(prefix.contains("end_header"));
         }
     }
 }

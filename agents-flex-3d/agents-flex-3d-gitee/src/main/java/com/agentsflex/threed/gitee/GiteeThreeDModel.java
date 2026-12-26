@@ -20,7 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Gitee AI 模力方舟图生 3D 适配器。两个模型共用异步端点，表单参数按模型分别构建。
+ * Gitee AI 模力方舟图生 3D 适配器。三个模型共用异步端点，表单参数按模型分别构建。
  */
 public class GiteeThreeDModel extends BaseThreeDModel<GiteeThreeDModelConfig> {
     /**
@@ -85,6 +85,13 @@ public class GiteeThreeDModel extends BaseThreeDModel<GiteeThreeDModelConfig> {
                     return ThreeDResponse.error("Hi3DGen requires GLB or STL output");
                 }
                 payload.put("file_format", format == null ? "glb" : format.toLowerCase(Locale.ROOT));
+                break;
+            case GiteeThreeDModels.IDOL:
+                if (format != null && !"ply".equalsIgnoreCase(format)) {
+                    return ThreeDResponse.error("Idol requires PLY output");
+                }
+                copyOptions(request, payload, "mode", "steps", "num_gaussians", "cfg_strength",
+                    "rescale_t", "crop_margin");
                 break;
             default:
                 return ThreeDResponse.error("Unsupported Gitee 3D model: " + model);

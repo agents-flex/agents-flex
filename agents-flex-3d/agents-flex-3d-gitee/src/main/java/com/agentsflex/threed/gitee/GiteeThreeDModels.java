@@ -15,6 +15,11 @@ public final class GiteeThreeDModels {
     public static final String HI_3D_GEN = "Hi3DGen";
 
     /**
+     * 基于高斯泼溅的单图重建模型，支持设置输入模式、采样步数和高斯数量。
+     */
+    public static final String IDOL = "Idol";
+
+    /**
      * 仅提供模型标识常量，无需创建实例。
      */
     private GiteeThreeDModels() {

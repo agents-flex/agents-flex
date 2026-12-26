@@ -141,6 +141,37 @@ public class GiteeThreeDModelTest {
     }
 
     /**
+     * 验证 Idol 仅传递高斯重建参数，且不会把混元模型的纹理字段发给其他模型。
+     */
+    @Test
+    public void mapsIdolParameters() {
+        RecordingClient client = new RecordingClient();
+        client.multipartResponse = "{\"task_id\":\"task-idol\",\"status\":\"waiting\"}";
+        GiteeThreeDModelConfig config = config();
+        config.setModel(GiteeThreeDModels.IDOL);
+        GiteeThreeDModel model = new GiteeThreeDModel(config, client);
+        GenerateThreeDRequest request = new GenerateThreeDRequest();
+        request.setReferenceImage(Image.ofBytes(new byte[]{1}, "image/png"));
+        request.setSeed(42);
+        request.addOption("mode", "synthetic");
+        request.addOption("steps", 50);
+        request.addOption("crop_margin", -1);
+        request.addOption("num_gaussians", 262144);
+        request.addOption("cfg_strength", 3.5);
+        request.addOption("rescale_t", 3);
+        assertEquals(ThreeDTaskStatus.QUEUED, model.generate(request).getStatus());
+        assertEquals("Idol", client.payload.get("model"));
+        assertEquals(42, client.payload.get("seed"));
+        for (String option : request.getOptions().keySet()) {
+            assertEquals(request.getOption(option), client.payload.get(option));
+        }
+        assertFalse(client.payload.containsKey("texture"));
+        assertFalse(client.payload.containsKey("file_format"));
+        client.getResponse = "{\"status\":\"success\",\"output\":{\"file_url\":\"https://files.test/gs.ply\"}}";
+        assertEquals("ply", model.getResult("task-idol").getAssets().get(0).getFormat());
+    }
+
+    /**
      * 复现排队和运行时的空时间戳，确认框架可以连续轮询直至成功。
      */
     @Test
@@ -227,7 +258,7 @@ public class GiteeThreeDModelTest {
         request.setPrompt("ignored prompt");
         assertTrue(model.generate(request).isError());
         request.setPrompt(null);
-        request.setModel(GiteeThreeDModels.HI_3D_GEN);
+        request.setModel(GiteeThreeDModels.IDOL);
         request.setTexture(true);
         assertTrue(model.generate(request).isError());
         request.setTexture(null);

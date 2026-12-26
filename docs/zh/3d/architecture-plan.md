@@ -25,7 +25,7 @@
 | Meshy | 官方 API v2 提供 text-to-3D、image-to-3D 等异步任务。生成结果可包含多种模型格式，任务通过 `/openapi/v2/tasks/{id}` 查询，结果位于 `output`。 | 已新增 `agents-flex-3d-meshy`，支持文生、单图生、多格式请求及结果查询。模型 ID 可由请求覆盖，默认使用 `latest`，避免绑定到短期版本名。当前环境尚无 Meshy API Key，真实调用验收待配置凭据。 |
 | Tripo 官方 API | 官方 v3 提供文本、图片、多视图生成和任务查询。完成结果包含模型下载地址。具体的端点、文件保留期和账号开通条件应以当前开发者文档为准。 | 如果需要直接接 Tripo 而非通过阿里云百炼，可单独增加 `agents-flex-3d-tripo`。请求/响应结构与百炼 Tripo 不同，不能视作同一个 HTTP 适配器。 |
 | 腾讯 HY-3D / TokenHub | 当前文档已更新到 HY-3D-3.6，提供异步生成任务和任务查询。 | 已新增 `agents-flex-3d-tencent-tokenhub`，实现提交和查询。已用 `TENCENT_TOKEN_HUB_API_KEY` 完成文本生成、轮询和 GLB 下载校验。腾讯云旧 Secret ID/Secret Key 不会被当作 TokenHub Bearer Token。 |
-| Gitee AI 模力方舟 | 托管图生 3D 接口支持 Hunyuan3D-2 和 Hi3DGen。输入单张图片后异步查询结果。 | 已新增 [`agents-flex-3d-gitee`](gitee-validation.md)，按模型区分纹理和输出格式。 |
+| Gitee AI 模力方舟 | 托管图生 3D 接口支持 Hunyuan3D-2、Hi3DGen 和 Idol。输入单张图片后异步查询结果。 | 已新增 [`agents-flex-3d-gitee`](gitee-validation.md)，按模型区分纹理、输出格式和高斯泼溅参数。 |
 | Hyper3D Rodin | 提供商业化 3D 生成服务，是候选供应商。接入前需以当前官方开发者文档验证可申请 API、可用端点、模型格式、商用和区域约束。 | 暂列候选，不纳入 MVP 承诺。 |
 | 自托管 Hunyuan3D 等开源模型 | 可在自有 GPU 环境部署推理服务，控制力更强，但要自行承担 GPU、推理并发、模型分发和运维。它不等同于托管 API。 | 作为后续 `agents-flex-3d-selfhosted` provider 方向评估，先测部署成本和许可。 |
 
