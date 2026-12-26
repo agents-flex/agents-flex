@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="icon" href="data:," />
+        <title>3D 模型查看器 · Agents-Flex</title>
+        <script type="module" src="./src/main.js"></script>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><i class="ph ph-cube-focus"></i>Agents-Flex</div>
+            <h1>3D 模型查看器</h1>
+            <a id="download" aria-label="下载模型" title="下载模型"
+                ><i class="ph ph-download-simple"></i><span>下载模型</span></a
+            >
+            <button id="open" title="导入本地 GLB 或 STL 文件">
+                <i class="ph ph-upload-simple"></i>导入模型
+            </button>
+            <input id="file" type="file" hidden accept=".glb,.stl" multiple />
+        </header>
+        <main>
+            <aside>
+                <h2><i class="ph ph-stack"></i>模型库<span id="count"></span></h2>
+                <nav aria-label="模型库"></nav>
+                <section id="info">
+                    <h2><i class="ph ph-info"></i>模型信息</h2>
+                    <dl>
+                        <div>
+                            <dt>来源平台</dt>
+                            <dd id="provider"></dd>
+                        </div>
+                        <div>
+                            <dt>文件大小</dt>
+                            <dd id="size"></dd>
+                        </div>
+                        <div>
+                            <dt>顶点数</dt>
+                            <dd id="vertices"></dd>
+                        </div>
+                        <div>
+                            <dt>三角面数</dt>
+                            <dd id="triangles"></dd>
+                        </div>
+                    </dl>
+                </section>
+            </aside>
+            <section id="stage" aria-label="模型预览">
+                <canvas id="viewport" aria-label="拖动旋转模型，滚轮缩放，右键拖动平移"></canvas>
+                <div class="top">
+                    <div id="filename"></div>
+                    <div class="tools modes" role="group" aria-label="渲染模式">
+                        <button data-mode="material" aria-pressed="true">
+                            <i class="ph ph-sphere"></i>材质
+                        </button>
+                        <button data-mode="white" aria-pressed="false"><i class="ph ph-cube"></i>白模</button>
+                        <button data-mode="wire" aria-pressed="false">
+                            <i class="ph ph-polygon"></i>线框
+                        </button>
+                    </div>
+                </div>
+                <canvas id="axes" width="176" height="176" aria-hidden="true"></canvas>
+                <div class="bottom">
+                    <div class="tools actions" role="group" aria-label="视图工具">
+                        <button id="reset" title="重置视角" aria-label="重置视角">
+                            <i class="ph ph-arrow-counter-clockwise"></i>
+                        </button>
+                        <button id="less" title="缩小" aria-label="缩小"><i class="ph ph-minus"></i></button>
+                        <button id="more" title="放大" aria-label="放大"><i class="ph ph-plus"></i></button>
+                        <span></span>
+                        <button id="rotate" aria-pressed="false"><i class="ph ph-play"></i>自动旋转</button>
+                        <span></span>
+                        <button id="grid" title="地面网格" aria-label="地面网格" aria-pressed="true">
+                            <i class="ph ph-grid-nine"></i>
+                        </button>
+                        <button id="full" title="全屏" aria-label="全屏">
+                            <i class="ph ph-arrows-out"></i>
+                        </button>
+                    </div>
+                    <div class="help">
+                        <i class="ph ph-mouse-left-click"></i>左键旋转<i class="ph ph-mouse-scroll"></i
+                        >滚轮缩放<i class="ph ph-mouse-right-click"></i>右键平移
+                    </div>
+                </div>
+                <div id="status" role="status" hidden></div>
+                <div id="drop" hidden>松开以导入 GLB 或 STL</div>
+            </section>
+        </main>
+        <template id="item">
+            <button class="item" aria-pressed="false">
+                <span class="thumbnail"><i class="ph ph-cube"></i></span>
+                <span class="description"><strong></strong><small></small></span>
+                <span class="format"></span>
+            </button>
+        </template>
+    </body>
+</html>

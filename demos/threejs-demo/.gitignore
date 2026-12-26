@@ -1,0 +1,5 @@
+dist/
+public/models/
+test-results/
+playwright-report/
+!package-lock.json
