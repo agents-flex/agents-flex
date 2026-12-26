@@ -162,6 +162,7 @@ public class BaseStreamClientListener implements StreamClientListener {
         fullMessage.setReasoningContent(null);
 
         fullMessage.setFinished(true);
+        fullMessage.markCutToolCall();
 
         context.setFullMessage(fullMessage);
     }
