@@ -276,10 +276,23 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void publishResultDescribesLinkExpiryWithoutPromisingFileDeletion() {
+        String result = publishWithExpiry(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1));
+
+        assertTrue(result, result.contains("Valid for: 1 hour"));
+        assertTrue(result, result.contains("It expires in 1 hour"));
+        assertFalse(result, result.contains("will be deleted"));
+        assertFalse(result, result.contains("cannot be recovered"));
+    }
+
+    @Test
     public void publishResultMarksExpiredLink() {
         String result = publishWithExpiry(System.currentTimeMillis() - 1000L);
 
         assertTrue(result, result.contains("Valid for: expired"));
+        assertTrue(result, result.contains("This link has already expired."));
+        assertFalse(result, result.contains("expires in"));
+        assertFalse(result, result.contains("will be deleted"));
     }
 
     @Test
@@ -288,6 +301,7 @@ public class SkillRuntimeTest {
 
         assertFalse(result, result.contains("Valid for:"));
         assertFalse(result, result.contains("temporary link"));
+        assertFalse(result, result.contains("already expired"));
     }
 
     @Test
