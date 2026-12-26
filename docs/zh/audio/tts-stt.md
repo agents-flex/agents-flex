@@ -16,7 +16,7 @@ Agents-Flex 音频模块是一个统一的语音处理框架，提供 **语音�
 - TTS：Text to Speech 文字转语音
 - STT：Speech to Text 语音转文字
 
-目前 Agents-Flex  已支持 **阿里云**、**腾讯云**、**火山引擎** 三大云服务提供商。
+目前 Agents-Flex  已支持 **阿里云**、**腾讯云**、**火山引擎** 三大云服务提供商，以及 [Telnyx](./telnyx)（非流式 TTS / STT）。
 
 ### 核心价值
 

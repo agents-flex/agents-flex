@@ -90,6 +90,7 @@ const mediaSidebar = [
             {text: '阿里云', link: '/zh/audio/aliyun'},
             {text: '腾讯云', link: '/zh/audio/tencent'},
             {text: '火山引擎', link: '/zh/audio/volc'},
+            {text: 'Telnyx', link: '/zh/audio/telnyx'},
             {text: 'AudioStreamPlayer', link: '/zh/audio/audio-stream-player'},
             {text: '网页录音', link: '/zh/audio/audio-recorder'},
         ]
