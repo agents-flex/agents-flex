@@ -1,5 +1,6 @@
 package com.agentsflex.core.model.client;
 
+import com.agentsflex.core.message.ToolCall;
 import com.agentsflex.core.model.chat.ChatContext;
 import com.agentsflex.core.model.chat.StreamResponseListener;
 import com.agentsflex.core.model.chat.response.AiMessageResponse;
@@ -13,6 +14,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class BaseStreamClientListenerTest {
@@ -89,6 +91,33 @@ public class BaseStreamClientListenerTest {
 
         assertEquals(Arrays.asList("message", "message", "final", "close"), recorder.events);
         assertEquals("ab", recorder.context.getFullMessage().getFullContent());
+    }
+
+    private static ToolCall toolCall(String finishReason, String... arguments) {
+        List<String> lines = new ArrayList<>();
+        lines.add("{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"delete_order\",\"arguments\":\"\"}}]}}]}");
+        for (String part : arguments) {
+            lines.add("{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"" + part + "\"}}]}}]}");
+        }
+        lines.add("{\"choices\":[{\"delta\":{},\"finish_reason\":\"" + finishReason + "\"}]}");
+        lines.add("[DONE]");
+        return stream(lines.toArray(new String[0])).context.getFullMessage().getToolCalls().get(0);
+    }
+
+    @Test
+    public void argumentsCutAtTheOutputLimitAreNotCompleted() {
+        // The model was writing {"id":123}.
+        ToolCall cut = toolCall("length", "{\\\"id\\\":", "12");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, cut::getArgsMap);
+        assertTrue(error.getMessage(), error.getMessage().contains("delete_order"));
+        assertThrows(IllegalStateException.class, toolCall("length")::getArgsMap);
+    }
+
+    @Test
+    public void completeArgumentsAreReadWhateverEndedTheReply() {
+        assertEquals(123, toolCall("length", "{\\\"id\\\":123}").getArgsMap().get("id"));
+        assertEquals(123, toolCall("tool_calls", "{\\\"id\\\":123").getArgsMap().get("id"));
     }
 
     @Test

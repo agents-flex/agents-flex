@@ -234,6 +234,7 @@ public class DefaultAiMessageParser implements AiMessageParser<JSONObject> {
 
         if (toolCallsJsonArray != null && this.callsParser != null) {
             aiMessage.setToolCalls(this.callsParser.parse(toolCallsJsonArray));
+            aiMessage.markCutToolCall();
         }
 
         if (parseOpenAIResponseMetadata) {
