@@ -21,6 +21,7 @@ import com.agentsflex.core.model.chat.ChatContextHolder;
 import com.agentsflex.core.model.chat.ChatModel;
 import com.agentsflex.core.model.chat.StreamResponseListener;
 import com.agentsflex.core.model.chat.response.AiMessageResponse;
+import com.agentsflex.core.model.exception.ModelErrorClassifier;
 import com.agentsflex.core.parser.AiMessageParser;
 import com.agentsflex.core.util.StringUtil;
 import com.alibaba.fastjson2.JSON;
@@ -64,6 +65,10 @@ public class BaseStreamClientListener implements StreamClientListener {
 
     @Override
     public void onMessage(StreamClient client, String response) {
+        if (isFailure.get()) {
+            // 失败之后不再交付任何消息
+            return;
+        }
         try {
             ChatContextHolder.set(chatContext);
             if (StringUtil.noText(response) || "[DONE]".equalsIgnoreCase(response.trim()) || finishedFlag.get()) {
@@ -72,6 +77,7 @@ public class BaseStreamClientListener implements StreamClientListener {
             }
 
             JSONObject jsonObject = JSON.parseObject(response);
+            throwIfError(jsonObject);
             AiMessage delta = messageParser.parse(jsonObject, chatContext);
 
             //合并 增量 delta 到 fullMessage
@@ -89,6 +95,21 @@ public class BaseStreamClientListener implements StreamClientListener {
             onStop(this.context.getClient());
         } finally {
             ChatContextHolder.clear();
+        }
+    }
+
+    /**
+     * 部分供应商返回 200 后，会在流的中途以 {@code error} 事件报告失败。
+     */
+    private static void throwIfError(JSONObject jsonObject) {
+        Object error = jsonObject.get("error");
+        if (error instanceof JSONObject && !((JSONObject) error).isEmpty()) {
+            JSONObject detail = (JSONObject) error;
+            throw ModelErrorClassifier.fromError(0, detail.getString("code"), detail.getString("type"),
+                detail.getString("message"), null);
+        }
+        if (error instanceof String && StringUtil.hasText((String) error)) {
+            throw ModelErrorClassifier.fromError(0, null, null, (String) error, null);
         }
     }
 
