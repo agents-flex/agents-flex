@@ -55,6 +55,7 @@
         <module>agents-flex-spring-boot-starter</module>
         <module>agents-flex-image</module>
         <module>agents-flex-video</module>
+        <module>agents-flex-3d</module>
         <module>agents-flex-ocr</module>
         <module>agents-flex-rerank</module>
         <module>agents-flex-search-engine</module>
@@ -302,6 +303,14 @@
                 <version>${revision}</version>
             </dependency>
             <!--video model end-->
+
+            <!--3d model start-->
+            <dependency>
+                <groupId>com.agentsflex</groupId>
+                <artifactId>agents-flex-3d-aliyun</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <!--3d model end-->
 
             <!--ocr model start-->
             <dependency>

@@ -158,6 +158,13 @@
         </dependency>
         <!--video model end-->
 
+        <!--3d model start-->
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-3d-aliyun</artifactId>
+        </dependency>
+        <!--3d model end-->
+
         <!--ocr model start-->
         <dependency>
             <groupId>com.agentsflex</groupId>
