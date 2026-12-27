@@ -47,6 +47,12 @@ public class DefaultRerankModel extends BaseRerankModel<DefaultRerankModelConfig
 
     @Override
     public List<Document> rerank(String query, List<Document> documents, RerankOptions options) {
+        if (documents == null || documents.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (options == null) {
+            options = RerankOptions.DEFAULT;
+        }
 
         DefaultRerankModelConfig config = getConfig();
         String url = config.getEndpoint() + config.getRequestPath();
@@ -115,16 +121,23 @@ public class DefaultRerankModel extends BaseRerankModel<DefaultRerankModelConfig
         }
 
 
+        List<Document> ranked = new ArrayList<>(results.size());
         for (int i = 0; i < results.size(); i++) {
             JSONObject result = results.getJSONObject(i);
-            int index = result.getIntValue(config.getIndexJsonKey());
+            String indexKey = config.getIndexJsonKey();
+            if (result == null || !result.containsKey(indexKey) || result.get(indexKey) == null) {
+                throw new RerankException("rerank result is missing index");
+            }
+            Integer index = result.getInteger(indexKey);
+            if (index == null || index < 0 || index >= documents.size()) {
+                throw new RerankException("rerank result index out of bounds: " + result.get(indexKey));
+            }
             Document document = documents.get(index);
             document.setScore(result.getFloatValue(config.getScoreJsonKey()));
+            ranked.add(document);
         }
 
-        // 对 documents 排序， score 越大的越靠前
-        documents.sort(Comparator.comparingDouble(Document::getScore).reversed());
-
-        return documents;
+        ranked.sort(Comparator.comparingDouble(Document::getScore).reversed());
+        return ranked;
     }
 }
