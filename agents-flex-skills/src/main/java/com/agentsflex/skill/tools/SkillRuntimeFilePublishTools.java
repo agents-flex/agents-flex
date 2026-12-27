@@ -155,36 +155,36 @@ public class SkillRuntimeFilePublishTools {
             .append("File name: ").append(name).append('\n')
             .append("Content type: ").append(type).append('\n')
             .append("Size: ").append(length).append(" bytes");
-        // 仅在存在失效时间时输出有效期，且换算成「多久之后」而不是毫秒时间戳：
-        // 毫秒值模型无法直接转述给用户，天数/小时是可读口径。
-        String validity = formatValidity(publishedFile.getExpiresAt());
-        if (validity != null) {
-            result.append('\n').append("Valid for: ").append(validity);
-            result.append('\n').append("Note: this is a temporary link. It expires in ").append(validity)
-                .append(", after which the file will be deleted and cannot be recovered. ")
-                .append("Always tell the user how long the link stays valid and remind them to save the file in time.");
+
+        // expiresAt 只描述 URL 的有效期，文件保留策略由发布方决定。
+        Long expiresAt = publishedFile.getExpiresAt();
+        if (expiresAt == null) {
+            return result.toString();
         }
+
+        long now = System.currentTimeMillis();
+        if (expiresAt <= now) {
+            return result.append("\nValid for: expired")
+                .append("\nNote: This link has already expired.").toString();
+        }
+
+        String validity = formatValidity(expiresAt - now);
+        result.append("\nValid for: ").append(validity);
+        result.append("\nNote: this is a temporary link. It expires in ").append(validity)
+            .append(". Always tell the user how long the link stays valid and remind them to save the file in time.");
         return result.toString();
     }
 
     /**
-     * 把失效时间换算成人类可读的有效期。
+     * 把链接的剩余时间换算成人类可读的有效期。
      *
      * <p>口径：先四舍五入到小时，再拆成「天 + 小时」，避免恰好 N 天的有效期因为几毫秒误差
      * 被算成 N-1 天（发布后立刻调用时会剩余 N 天差几毫秒）。四舍五入的误差不超过 30 分钟。</p>
      *
-     * @param expiresAt 失效时间的 Unix 毫秒值；{@code null} 表示永久地址或未知
-     * @return 形如 {@code 7 days}、{@code 1 day 3 hours}、{@code 5 hours} 的描述；
-     * 已过期返回 {@code expired}；入参为 {@code null} 时返回 {@code null}，表示不输出该行
+     * @param remaining 链接剩余的有效时间，单位为毫秒，必须大于 0
+     * @return 形如 {@code 7 days}、{@code 1 day 3 hours}、{@code 5 hours} 的描述
      */
-    private static String formatValidity(Long expiresAt) {
-        if (expiresAt == null) {
-            return null;
-        }
-        long remaining = expiresAt - System.currentTimeMillis();
-        if (remaining <= 0) {
-            return "expired";
-        }
+    private static String formatValidity(long remaining) {
         long hours = Math.round(remaining / 3600000.0);
         if (hours <= 0) {
             return "less than 1 hour";
