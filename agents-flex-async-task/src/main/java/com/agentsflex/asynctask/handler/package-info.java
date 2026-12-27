@@ -14,6 +14,6 @@
  *  limitations under the License.
  */
 /**
- * 定义供应商异步 API 适配器、Handler 注册表以及 OCR、视频默认适配实现。
+ * 定义供应商异步 API 适配器、Handler 注册表以及 OCR、视频和 3D 默认适配实现。
  */
 package com.agentsflex.asynctask.handler;
