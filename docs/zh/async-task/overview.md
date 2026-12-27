@@ -1,6 +1,6 @@
 # 异步任务模块
 
-`agents-flex-async-task` 用于持久化跟踪 OCR、视频等供应商异步任务。它把一次长任务拆成“提交一次、查询多次”，并统一处理任务状态、重试、截止时间、租约、并发竞争和取消。
+`agents-flex-async-task` 用于持久化跟踪 OCR、视频生成和 3D 模型生成等异步任务。它把一次长任务拆成“提交一次、查询多次”，并统一处理任务状态、重试、截止时间、租约、并发竞争和取消。
 
 ## 适合解决什么问题
 
@@ -39,7 +39,7 @@ AsyncTaskManager ───────► AsyncTaskStore
 AsyncTaskHandler ◄──── AsyncTaskWorker
    │ submit/query
    ▼
-OCR、视频或自定义供应商 API
+OCR、视频、3D 或自定义供应商 API
 ```
 
 | 组件 | 职责 |
@@ -65,8 +65,8 @@ Handler 的提交参数类型默认从 `AsyncTaskHandler<P>` 泛型声明解析�
 多层泛型继承通常不需要重复返回 `XxxRequest.class`；如果代理或未绑定类型变量导致类型无法确定，Handler
 必须显式覆盖 `getSubmitParamsType()`，注册时会立即校验失败，不会退化成 `Object.class`。
 
-提交参数必须能够持久化并在其他 Worker 中恢复。内置 OCR Handler 只接受 URL 输入；视频的图片和源视频
-素材也必须使用远程 URL。`File`、`InputStream` 和 `byte[]` 等进程本地或大块二进制输入会在写入 Store
+提交参数必须能够持久化并在其他 Worker 中恢复。内置 OCR Handler 只接受 URL 输入；视频素材和 3D 参考图
+也必须使用远程 URL。`File`、`InputStream` 和 `byte[]` 等进程本地或大块二进制输入会在写入 Store
 前抛出异常，调用方应先上传文件，再提交 Worker 和供应商能够访问且有效期足够长的 URL。
 
 ## 生命周期
@@ -110,6 +110,7 @@ submit(): PENDING_SUBMIT → SUBMITTING → SUBMITTED → RUNNING → SUCCEEDED
 ```java
 registry.register(new OcrAsyncTaskHandler("ocr:gitee", ocrModel));
 registry.register(new VideoAsyncTaskHandler("video:aliyun", videoModel));
+registry.register(new ThreeDAsyncTaskHandler("3d:gitee", threeDModel));
 ```
 
 Handler 的注册键必须在部署期间保持稳定，因为 Store 中的历史任务依靠该键恢复。
@@ -117,6 +118,7 @@ Handler 的注册键必须在部署期间保持稳定，因为 Store 中的历�
 ## 下一步
 
 - [快速开始](./getting-started)
+- [3D 模型生成](./three-d)
 - [调度与准入控制](./scheduling)
 - [Store 持久化](./store)
 - [自定义 Handler](./handler)

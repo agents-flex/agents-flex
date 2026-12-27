@@ -119,6 +119,7 @@ const mediaSidebar = [
         text: '异步任务', items: [
             {text: '概览', link: '/zh/async-task/overview'},
             {text: '快速开始', link: '/zh/async-task/getting-started'},
+            {text: '3D 模型生成', link: '/zh/async-task/three-d'},
             {text: '调度与准入控制', link: '/zh/async-task/scheduling'},
             {text: '每供应商 QPS', link: '/zh/async-task/provider-qps'},
             {text: '每账号并发上限', link: '/zh/async-task/account-concurrency'},
