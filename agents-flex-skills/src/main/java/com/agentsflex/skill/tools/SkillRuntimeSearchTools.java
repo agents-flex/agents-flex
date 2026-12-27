@@ -275,7 +275,7 @@ public class SkillRuntimeSearchTools {
     private void addLineResults(List<String> results, String path, String content, Pattern regex, String mode,
                                 int before, int after, boolean lineNumbers) {
         String[] lines = content.split("\\r?\\n", -1);
-        List<Integer> matched = new ArrayList<>();
+        Set<Integer> matched = new LinkedHashSet<>();
         int count = 0;
         for (int i = 0; i < lines.length; i++) {
             if (lines[i].length() <= MAX_LINE_LENGTH) {
@@ -301,14 +301,15 @@ public class SkillRuntimeSearchTools {
             results.add(path + ":" + count);
             return;
         }
-        Set<Integer> emitted = new LinkedHashSet<>();
-        for (Integer line : matched) {
-            for (int i = Math.max(0, line - before); i <= Math.min(lines.length - 1, line + after); i++) {
-                if (emitted.add(i)) {
-                    String prefix = lineNumbers ? (i + 1) + (i == line ? ":  " : "- ") : "";
-                    results.add(path + ":" + prefix + lines[i]);
-                }
+        int nextLine = 0;
+        for (int line : matched) {
+            int start = Math.max(nextLine, line - before);
+            int end =  (int) Math.min(lines.length - 1, (long) line + after);
+            for (int i = start; i <= end; i++) {
+                String prefix = lineNumbers ? (i + 1) + (matched.contains(i) ? ":  " : "- ") : "";
+                results.add(path + ":" + prefix + lines[i]);
             }
+            nextLine = end + 1;
         }
     }
 
