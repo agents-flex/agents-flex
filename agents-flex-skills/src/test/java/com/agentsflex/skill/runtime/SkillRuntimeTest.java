@@ -389,6 +389,61 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void relativeSearchRootsIgnoreOnlyDirectoriesBelowTheSearchRoot()
+        throws Exception {
+
+        File root = temporaryFolder.newFolder(
+            "target", "conversations"
+        );
+
+        try (LocalSkillRuntime runtime = LocalSkillRuntime.builder()
+            .conversationsRoot(root.getAbsolutePath())
+            .conversationId("demo")
+            .build()) {
+
+            SkillRuntimeFileSystem files = runtime.getFileSystem();
+
+            files.writeText(
+                "src/Main.java", "class Main {}"
+            );
+
+            files.writeText(
+                "src/target/Generated.java", "class Generated {}"
+            );
+
+            String absolute = files.stat("src").getPath();
+
+            String expectedPath =
+                files.stat("src/Main.java").getPath();
+
+            SkillRuntimeSearchTools tools =
+                new SkillRuntimeSearchTools(runtime);
+
+            assertEquals(
+                expectedPath,
+                tools.glob("*.java", absolute)
+            );
+
+            assertEquals(
+                expectedPath,
+                tools.glob("*.java", "src")
+            );
+
+            assertEquals(
+                "src\n  [file] Main.java",
+                tools.ls("src", 2, null)
+            );
+
+            assertEquals(
+                expectedPath,
+                tools.grep("class", "src", null,
+                    "files_with_matches", null, null,
+                    null, null, null, null, null, null, null)
+            );
+        }
+    }
+
+    @Test
     public void scopedLocalRuntimeCopiesSkillAndRunsBootstrapInsideConversation() throws Exception {
         File conversations = temporaryFolder.newFolder("resource-conversations");
         File skillDirectory = temporaryFolder.newFolder("copied-skill");

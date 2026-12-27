@@ -97,9 +97,10 @@ public class SkillRuntimeSearchTools {
         int resultLimit = maxResult != null && maxResult > 0
             ? Math.min(maxResult, MAX_FILES) : DEFAULT_LS_RESULTS;
         try {
+            String resolvedRoot = resolveSearchRoot(root);
             List<SkillFileInfo> entries = new ArrayList<>();
             for (SkillFileInfo entry : files.listDirectory(root, maxDepth, MAX_FILES)) {
-                if (!isIgnored(entry.getPath(), root)) {
+                if (!isIgnored(entry.getPath(), resolvedRoot)) {
                     entries.add(entry);
                 }
             }
@@ -107,14 +108,14 @@ public class SkillRuntimeSearchTools {
                 return "Directory is empty: " + root;
             }
             entries.sort(Comparator.comparing(SkillFileInfo::isDirectory).reversed()
-                .thenComparing(entry -> relativePath(entry.getPath(), root)));
+                .thenComparing(entry -> relativePath(entry.getPath(), resolvedRoot)));
             StringBuilder result = new StringBuilder();
             result.append(root).append('\n');
             int resultCount = Math.min(entries.size(), resultLimit);
             for (int i = 0; i < resultCount; i++) {
                 SkillFileInfo entry = entries.get(i);
                 result.append(entry.isDirectory() ? "  [dir]  " : "  [file] ")
-                    .append(relativePath(entry.getPath(), root)).append('\n');
+                    .append(relativePath(entry.getPath(), resolvedRoot)).append('\n');
             }
             if (entries.size() > resultLimit) {
                 result.append("  ... (limit of ").append(resultLimit)
@@ -143,10 +144,11 @@ public class SkillRuntimeSearchTools {
         }
         String root = defaultPath(path);
         try {
+            String resolvedRoot = resolveSearchRoot(root);
             List<SkillFileInfo> matches = new ArrayList<>();
             for (SkillFileInfo file : files.listFiles(root, MAX_DEPTH, MAX_FILES)) {
-                if (!file.isDirectory() && !isIgnored(file.getPath(), root)
-                    && matchesGlob(file.getPath(), root, pattern.trim())) {
+                if (!file.isDirectory() && !isIgnored(file.getPath(), resolvedRoot)
+                    && matchesGlob(file.getPath(), resolvedRoot, pattern.trim())) {
                     matches.add(file);
                 }
             }
@@ -238,9 +240,10 @@ public class SkillRuntimeSearchTools {
         String root = defaultPath(path);
 
         try {
+            String resolvedRoot = resolveSearchRoot(root);
             for (SkillFileInfo file : files.listFiles(root, MAX_DEPTH, MAX_FILES)) {
-                if (file.isDirectory() || file.getSize() > MAX_FILE_BYTES || isIgnored(file.getPath(), root)
-                    || !matchesFilters(file.getPath(), root, glob, type)) {
+                if (file.isDirectory() || file.getSize() > MAX_FILE_BYTES || isIgnored(file.getPath(), resolvedRoot)
+                    || !matchesFilters(file.getPath(), resolvedRoot, glob, type)) {
                     continue;
                 }
                 String content;
@@ -337,6 +340,11 @@ public class SkillRuntimeSearchTools {
 
     private String defaultPath(String path) {
         return StringUtil.hasText(path) ? path : runtime.getDefaultWorkingDirectory();
+    }
+
+    private String resolveSearchRoot(String root){
+        SkillFileInfo info = files.stat(root);
+        return info == null ? root : info.getPath();
     }
 
     private static String relativePath(String path, String root) {
