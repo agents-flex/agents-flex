@@ -35,6 +35,7 @@ public class SkillRuntimeShellTools {
     private static final long DEFAULT_TIMEOUT_MILLIS = 120000;
     private static final long MAX_TIMEOUT_MILLIS = 600000;
     private static final int MAX_OUTPUT_LENGTH = 30000;
+    private static final String TRUNCATION_MARKER = "\n... (output truncated) ...\n";
 
     private final SkillRuntime runtime;
 
@@ -94,7 +95,10 @@ public class SkillRuntimeShellTools {
             appendLine(result, "Exit code: " + execution.getExitCode());
         }
         if (result.length() > MAX_OUTPUT_LENGTH) {
-            return result.substring(0, MAX_OUTPUT_LENGTH) + "\n... (output truncated)";
+            int availableLength = MAX_OUTPUT_LENGTH - TRUNCATION_MARKER.length();
+            int headLength = availableLength / 2;
+            int tailLength = availableLength - headLength;
+            return result.substring(0, headLength) + TRUNCATION_MARKER + result.substring(result.length() - tailLength);
         }
         return result.toString();
     }
