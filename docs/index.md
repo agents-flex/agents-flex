@@ -61,7 +61,7 @@ String answer = model.chat(
         <a href="/zh/chat/chat-model.html"><span>MODEL</span><h3>模型与对话</h3><p>ChatModel、Prompt、Memory、流式输出、Tool Calling 与 MCP。</p></a>
         <a href="/zh/agent/overview.html"><span>AGENT</span><h3>智能体运行时</h3><p>人工审批、预算、重试、挂起与恢复。</p></a>
         <a href="/zh/rag/document.html"><span>KNOWLEDGE</span><h3>RAG 与存储</h3><p>文档抽取、切分、Embedding、Rerank 与多种 Vector Store。</p></a>
-        <a href="/zh/image/image-generation.html"><span>MEDIA</span><h3>多模态与文档</h3><p>图片、TTS、STT、视频生成与 OCR 文档解析，共享一致的 Java 接入体验。</p></a>
+        <a href="/zh/image/image-generation.html"><span>MEDIA</span><h3>多模态与文档</h3><p>图片、TTS、STT、视频与 3D 资源生成、OCR 文档解析，共享一致的 Java 接入体验。</p></a>
         <a href="/zh/skills/overview.html"><span>EXECUTION</span><h3>Skills 与 Sandbox</h3><p>封装专业方法，在本机或隔离环境执行脚本并交付产物。</p></a>
         <a href="/zh/observability/observability.html"><span>OPERATIONS</span><h3>可观测与治理</h3><p>关联 Model、Agent、Tool 与 Runtime，追踪延迟、Token 和状态。</p></a>
       </div>
@@ -118,7 +118,7 @@ String answer = model.chat(
   <section class="afx-section" aria-labelledby="afx-media-title">
     <div class="afx-container">
       <header class="afx-section__header">
-        <h2 id="afx-media-title">用一套 Java 方式处理文本、图像、语音、视频与文档</h2>
+        <h2 id="afx-media-title">用 Java 处理文本、图像、语音、视频、3D 资源与文档</h2>
         <p>每种内容保留适合自身的调用语义，同时通过统一的 Config、Request、Response 和模型接口降低服务商切换成本。</p>
       </header>
       <div class="afx-media-grid">
@@ -146,7 +146,13 @@ String answer = model.chat(
           <p>统一提交、查询和等待异步任务，支持文生视频、图生视频与编辑。</p>
           <small>VideoModel · TaskStatus · Video</small>
         </a>
-        <a class="afx-media-grid__wide" href="/zh/ocr/overview.html">
+        <a href="/zh/3d/3d-generation.html">
+          <b class="afx-media-mark" aria-hidden="true">3D</b>
+          <h3>3D 资源生成</h3>
+          <p>从文字、单张图片或多视图生成模型，下载 GLB、STL 等文件并用 Three.js 预览。</p>
+          <small>ThreeDModel · GenerateThreeDRequest · ThreeDAsset</small>
+        </a>
+        <a href="/zh/ocr/overview.html">
           <b class="afx-media-mark" aria-hidden="true">O</b>
           <h3>OCR 文档识别</h3>
           <p>统一解析图片与 PDF，支持百度智能云、Gitee AI 和 MinerU，并输出文本、Markdown 或结果资源。</p>
@@ -156,7 +162,7 @@ String answer = model.chat(
       <div class="afx-media-notes" aria-label="多模态模型的调用方式">
         <span><b>流式响应</b>对话与语音内容生成即返回</span>
         <span><b>同步返回</b>图片生成完成后直接获得结果</span>
-        <span><b>异步任务</b>OCR 与视频提交后按任务状态查询结果</span>
+        <span><b>异步任务</b>OCR、视频与 3D 任务提交后可按编号查询</span>
       </div>
     </div>
   </section>
@@ -165,7 +171,7 @@ String answer = model.chat(
     <div class="afx-container">
       <header class="afx-section__header">
         <h2 id="afx-production-title">让智能任务可控、可恢复、可观测</h2>
-        <p>AgentTurn 管理智能体执行状态，Async Task 持久化跟踪 OCR、视频等供应商长任务。人工审批、外部等待、进程重启和后台接管都有明确的恢复路径。</p>
+        <p>AgentTurn 管理智能体执行状态，Async Task 持久化跟踪 OCR、视频和 3D 生成等长任务。人工审批、外部等待、进程重启和后台接管都有明确的恢复路径。</p>
       </header>
       <ol class="afx-runtime" aria-label="请求经过 Agent Runner 和工具执行后写入状态存储及可观测系统">
         <li><small>输入</small><strong>Request</strong><span>Business context</span></li>

@@ -1,6 +1,6 @@
 # 3D 模型异步任务
 
-`ThreeDAsyncTaskHandler` 将 `ThreeDModel` 接入异步任务框架。业务接口调用 `manager.submit()` 保存请求并返回框架任务 ID。Worker 调用一次 `generate()`，受理后按调度策略调用 `getResult()`。查询重试和进程重启都沿用原来的供应商任务编号。
+`ThreeDAsyncTaskHandler` 将 [3D 资源生成](../3d/3d-generation) 接口 `ThreeDModel` 接入异步任务框架。业务接口调用 `manager.submit()` 保存请求并返回框架任务 ID。Worker 调用一次 `generate()`，受理后按调度策略调用 `getResult()`。查询重试和进程重启都沿用原来的供应商任务编号。
 
 ## 接入 Gitee AI 图生 3D
 

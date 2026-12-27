@@ -1,6 +1,6 @@
 # Tripo 官方 3D 生成
 
-`agents-flex-3d-tripo` 直连 Tripo 官方 v3 API，支持文生、单图和多视图生成、任务查询及模型下载。使用 Tripo 开发者平台签发的 API Key。持有 DashScope 密钥和百炼业务空间 ID 时，请参考[阿里云百炼接入示例](getting-started.md)。
+`agents-flex-3d-tripo` 直连 Tripo 官方 v3 API，支持文生、单图和多视图生成、任务查询及模型下载。使用 Tripo 开发者平台签发的 API Key。持有 DashScope 密钥和百炼业务空间 ID 时，请参考[阿里云百炼接入示例](./aliyun)。
 
 ## Maven 依赖
 
@@ -17,6 +17,7 @@
 ```java
 import com.agentsflex.core.model.image.Image;
 import com.agentsflex.core.model.threed.GenerateThreeDRequest;
+import com.agentsflex.core.model.threed.ThreeDAsset;
 import com.agentsflex.core.model.threed.ThreeDResponse;
 import com.agentsflex.core.model.threed.ThreeDTaskStatus;
 import com.agentsflex.threed.tripo.TripoThreeDModel;
@@ -35,8 +36,13 @@ request.setPrompt("A blue ceramic mug with a round handle");
 request.setTexture(false);
 request.addTargetFormat("GLB");
 ThreeDResponse result = model.generateAndWait(request);
-if (result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
-    result.getAssets().get(0).writeToFile(new File("output/mug.glb"));
+if (result != null && result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
+    for (ThreeDAsset asset : result.getAssets()) {
+        if ("glb".equalsIgnoreCase(asset.getFormat())) {
+            asset.writeToFile(new File("output/mug.glb"));
+            break;
+        }
+    }
 }
 ```
 

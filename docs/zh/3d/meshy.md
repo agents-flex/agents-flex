@@ -15,6 +15,15 @@
 ## 配置
 
 ```java
+import com.agentsflex.core.model.image.Image;
+import com.agentsflex.core.model.threed.GenerateThreeDRequest;
+import com.agentsflex.core.model.threed.ThreeDAsset;
+import com.agentsflex.core.model.threed.ThreeDResponse;
+import com.agentsflex.core.model.threed.ThreeDTaskStatus;
+import com.agentsflex.threed.meshy.MeshyThreeDModel;
+import com.agentsflex.threed.meshy.MeshyThreeDModelConfig;
+import com.agentsflex.threed.meshy.MeshyThreeDModels;
+
 MeshyThreeDModelConfig config = new MeshyThreeDModelConfig();
 config.setApiKey(System.getenv("MESHY_API_KEY"));
 config.setModel(MeshyThreeDModels.LATEST);
@@ -30,25 +39,39 @@ GenerateThreeDRequest request = new GenerateThreeDRequest();
 request.setPrompt("a small wooden sailboat");
 request.addTargetFormat("GLB");
 request.addTargetFormat("OBJ");
-ThreeDResponse submitted = model.generate(request);
 ThreeDResponse result = model.generateAndWait(request);
+if (result != null && result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
+    // 返回文件的顺序不固定，按格式选择需要的模型。
+    for (ThreeDAsset asset : result.getAssets()) {
+        if ("glb".equalsIgnoreCase(asset.getFormat())) {
+            asset.writeToFile(new java.io.File("output/boat.glb"));
+            break;
+        }
+    }
+}
 ```
 
 ## 图生 3D
+
+以下是独立的单图示例。替换图片地址后，调用 `generate` 提交，再用原编号查询。默认查询间隔为 5 秒，默认等待上限为 10 分钟，这两个配置只用于 `generateAndWait`。
 
 ```java
 GenerateThreeDRequest request = new GenerateThreeDRequest();
 request.setReferenceImage(Image.ofUrl("https://example.com/object.png"));
 request.addTargetFormat("GLB");
 ThreeDResponse submitted = model.generate(request);
-ThreeDResponse result = model.getResult(submitted.getTaskId());
+if (submitted != null && !submitted.isError() && submitted.getTaskId() != null) {
+    // 在实际服务中保存编号，稍后由调度器执行这次查询。
+    ThreeDResponse latest = model.getResult(submitted.getTaskId());
+    System.out.println(latest.getStatus());
+}
 ```
 
 请求图片需要 Meshy 服务可以访问的公网 URL。当前适配器不支持多视图任务。`targetFormats` 以 Meshy 接口接受的格式值透传，请优先使用 GLB、OBJ、FBX、STL 或 USDZ，并在 Meshy 账号的模型能力中核实支持范围。
 
 ## 凭据和测试
 
-真实调用测试读取 `MESHY_API_KEY`，只在该变量存在时运行。无凭据时集成测试会跳过，单元测试仍可执行。
+以下命令会在配置密钥后创建可能计费的任务。真实调用测试读取 `MESHY_API_KEY`，只在该变量存在时运行。无凭据时集成测试会跳过，单元测试仍可执行。
 
 ```bash
 MESHY_API_KEY=... mvn -pl agents-flex-core,agents-flex-3d/agents-flex-3d-meshy -am test

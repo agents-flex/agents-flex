@@ -24,9 +24,12 @@
 
 ## 从图片生成网格
 
+[快速开始](./getting-started) 介绍如何用默认的 Hunyuan3D-2 生成 GLB 并在网页中预览。以下示例使用 Hi3DGen 生成 STL。
+
 ```java
 import com.agentsflex.core.model.image.Image;
 import com.agentsflex.core.model.threed.GenerateThreeDRequest;
+import com.agentsflex.core.model.threed.ThreeDAsset;
 import com.agentsflex.core.model.threed.ThreeDResponse;
 import com.agentsflex.core.model.threed.ThreeDTaskStatus;
 import com.agentsflex.threed.gitee.GiteeThreeDModel;
@@ -46,8 +49,13 @@ request.addTargetFormat("STL");
 request.setSeed(1234);
 
 ThreeDResponse result = model.generateAndWait(request);
-if (result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
-    result.getAssets().get(0).writeToFile(new File("output/model.stl"));
+if (result != null && result.getStatus() == ThreeDTaskStatus.SUCCEEDED) {
+    for (ThreeDAsset asset : result.getAssets()) {
+        if ("stl".equalsIgnoreCase(asset.getFormat())) {
+            asset.writeToFile(new File("output/model.stl"));
+            break;
+        }
+    }
 }
 ```
 

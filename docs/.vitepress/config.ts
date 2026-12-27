@@ -106,6 +106,18 @@ const mediaSidebar = [
         ]
     },
     {
+        text: '3D 资源生成', items: [
+            {text: '概览', link: '/zh/3d/3d-generation'},
+            {text: '快速开始', link: '/zh/3d/getting-started'},
+            {text: '阿里云百炼 Tripo', link: '/zh/3d/aliyun'},
+            {text: '火山方舟 Seed3D', link: '/zh/3d/volcengine'},
+            {text: 'Gitee AI 模力方舟', link: '/zh/3d/gitee-validation'},
+            {text: '腾讯 TokenHub', link: '/zh/3d/tencent-tokenhub'},
+            {text: 'Tripo 官方', link: '/zh/3d/tripo'},
+            {text: 'Meshy', link: '/zh/3d/meshy'},
+        ]
+    },
+    {
         text: 'OCR 文档识别', items: [
             {text: '概览', link: '/zh/ocr/overview'},
             {text: '快速开始', link: '/zh/ocr/getting-started'},
@@ -341,10 +353,11 @@ export default withMermaid(defineConfig({
             {text: 'RAG 知识库', link: '/zh/rag/document', activeMatch: '/zh/(?:rag|store)/'},
             {text: '图数据库', link: '/zh/graph/overview', activeMatch: '/zh/graph/'},
             {
-                text: '多模态', activeMatch: '/zh/(?:image|audio|video|ocr|async-task)/', items: [
+                text: '多模态', activeMatch: '/zh/(?:image|audio|video|3d|ocr|async-task)/', items: [
                     {text: '图片生成', link: '/zh/image/image-generation', activeMatch: '/zh/image/'},
                     {text: '语音 TTS / STT', link: '/zh/audio/tts-stt', activeMatch: '/zh/audio/'},
                     {text: '视频生成', link: '/zh/video/video-generation', activeMatch: '/zh/video/'},
+                    {text: '3D 资源生成', link: '/zh/3d/3d-generation', activeMatch: '/zh/3d/'},
                     {text: 'OCR 文档识别', link: '/zh/ocr/overview', activeMatch: '/zh/ocr/'},
                     {text: '异步任务', link: '/zh/async-task/overview', activeMatch: '/zh/async-task/'},
                 ]
@@ -441,6 +454,7 @@ export default withMermaid(defineConfig({
             '/zh/image/': mediaSidebar,
             '/zh/audio/': mediaSidebar,
             '/zh/video/': mediaSidebar,
+            '/zh/3d/': mediaSidebar,
             '/zh/ocr/': mediaSidebar,
             '/zh/async-task/': mediaSidebar,
             '/zh/rag/': ragStoreSidebar,
