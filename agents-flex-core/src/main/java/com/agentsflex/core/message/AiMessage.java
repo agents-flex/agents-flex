@@ -642,6 +642,15 @@ public class AiMessage extends AbstractTextMessage<AiMessage> {
     }
 
 
+    /**
+     * 回复因输出上限结束时，标记最后一个工具调用：模型按顺序生成，只有它可能不完整。
+     */
+    public void markCutToolCall() {
+        if (hasToolCalls() && ("length".equals(finishReason) || "max_tokens".equals(stopReason))) {
+            toolCalls.get(toolCalls.size() - 1).setCut(true);
+        }
+    }
+
     @Override
     public String toString() {
         return "AiMessage{" +

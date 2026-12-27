@@ -33,6 +33,7 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
     private String id;
     private String name;
     private String arguments;
+    private Boolean cut;
 
     public ToolCall() {
     }
@@ -67,8 +68,20 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
         this.arguments = arguments;
     }
 
+    /**
+     * 模型在写完该调用之前就达到了输出上限，参数可能不完整。
+     */
+    public Boolean getCut() {
+        return cut;
+    }
+
+    public void setCut(Boolean cut) {
+        this.cut = cut;
+    }
+
     public Map<String, Object> getArgsMap() {
         if (arguments == null || arguments.isEmpty()) {
+            throwIfCut(null);
             return null;
         }
 
@@ -88,6 +101,7 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
                 lastException = e;
             }
         }
+        throwIfCut(lastException);
         try {
             String sanitizeJson = JsonSanitizer.sanitize(originalJson);
             return JSON.parseObject(sanitizeJson);
@@ -123,6 +137,16 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
         throw lastException;
     }
 
+    /**
+     * 被截断的参数不能补全：{@code {"id":12} 可能原本是 {@code {"id":123}}。
+     */
+    private void throwIfCut(RuntimeException cause) {
+        if (Boolean.TRUE.equals(cut)) {
+            throw new IllegalStateException("The model reached its output limit before it finished the arguments of tool \""
+                + name + "\". The tool was not run.", cause);
+        }
+    }
+
     @Override
     public String toString() {
         return "ToolCall{" +
@@ -150,6 +174,7 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
         copy.id = this.id;
         copy.name = this.name;
         copy.arguments = this.arguments;
+        copy.cut = this.cut;
         return copy;
     }
 }
