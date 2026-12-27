@@ -83,7 +83,7 @@ public class SkillRuntimeFileTools {
                 return totalLines == 0 ? "File is empty: " + filePath
                     : "No lines to read. File has " + totalLines + " lines, but offset was " + start;
             }
-            int end = Math.min(totalLines, start + max - 1);
+            int end = (int) Math.min(totalLines, (long) start + max - 1);
             StringBuilder result = new StringBuilder("File: ").append(filePath)
                 .append("\nShowing lines ").append(start).append('-').append(end)
                 .append(" of ").append(totalLines).append("\n\n");
