@@ -111,6 +111,11 @@ public class VideoAsyncTaskHandler implements AsyncTaskHandler<GenerateVideoRequ
     @Override
     public TaskQueryResult query(TaskQueryParams params, TaskQueryContext context) {
         VideoResponse response = model.getResult(params.getExternalTaskId());
+        if (response != null && response.isError() && response.getStatus() == VideoTaskStatus.UNKNOWN) {
+            // 本次查询失败但任务未结束：抛出异常，由 Worker 按 RetryPolicy 退避重试。
+            throw new IllegalStateException("Video task query failed: " + response.getErrorCode()
+                + ", " + response.getErrorMessage());
+        }
         TaskQueryResult result = new TaskQueryResult();
         result.setStatus(response == null ? AsyncTaskStatus.FAILED : map(response.getStatus()));
         result.setProviderStatus(response == null ? null : response.getStatus().name());

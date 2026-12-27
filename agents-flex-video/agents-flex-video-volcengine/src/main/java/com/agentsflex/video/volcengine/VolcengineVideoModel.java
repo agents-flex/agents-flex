@@ -93,7 +93,7 @@ public class VolcengineVideoModel extends BaseVideoModel<VolcengineVideoModelCon
     @Override
     public VideoResponse getResult(String taskId) {
         if (StringUtil.noText(taskId)) return VideoResponse.error("taskId must not be empty");
-        return parseResponse(agentsFlexHttpClient.get(config.getQueryUrl(taskId), headers()), false);
+        return queryTask(agentsFlexHttpClient, taskId, headers(), json -> parseResponse(json, false));
     }
 
     private VideoResponse parseResponse(String json, boolean submitted) {
