@@ -15,6 +15,7 @@
 
     <modules>
         <module>helloworld</module>
+        <module>three-d-async-task-demo</module>
         <module>skills-demo</module>
         <module>text2sql-demo</module>
         <module>wiki-demo</module>
