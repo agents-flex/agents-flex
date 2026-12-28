@@ -21,6 +21,8 @@ import com.agentsflex.skill.runtime.SkillRuntimeFileSystem;
 import com.alibaba.opensandbox.sandbox.Sandbox;
 import com.alibaba.opensandbox.sandbox.domain.models.execd.filesystem.EntryInfo;
 import com.alibaba.opensandbox.sandbox.domain.models.execd.filesystem.WriteEntry;
+import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxApiException;
+import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxError;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -92,8 +94,13 @@ public class OpenSandboxFileSystem implements SkillRuntimeFileSystem {
             }
             return info == null ? null : toSkillFileInfo(info);
         } catch (RuntimeException e) {
-            // SDK 对不存在路径也可能抛异常，统一映射为 stat 的“未找到”语义。
-            return null;
+            if(e instanceof SandboxApiException){
+                SandboxApiException apiError = (SandboxApiException) e;
+                if(SandboxError.FILE_NOT_FOUND.equals(apiError.getError().getCode())){
+                    return null;
+                }
+            }
+            throw new SkillRuntimeException("OpenSandbox failed to stat path: " + path, e);
         }
     }
 
