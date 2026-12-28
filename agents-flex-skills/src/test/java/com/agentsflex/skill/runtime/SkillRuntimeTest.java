@@ -200,6 +200,55 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void grepMarksAdjacentMatchesEvenWhenContextOverlaps() {
+        RecordingRuntime runtime = new RecordingRuntime();
+
+        String path = "/runtime/example.txt";
+
+        runtime.fileSystem.writeText(
+            path, "before\nhit A\nhit B\nafter"
+        );
+
+        SkillRuntimeSearchTools tools =
+            new SkillRuntimeSearchTools(runtime);
+
+        String result = tools.grep(
+            "hit", path, null, "content",
+            null, null, 1,
+            true, null, null,
+            null, null, null
+        );
+
+        assertEquals(
+            path + ":1- before\n"
+                + path + ":2:  hit A\n"
+                + path + ":3:  hit B\n"
+                + path + ":4- after",
+            result
+        );
+    }
+
+    @Test
+    public void grepClampsLargeTrailingContextToEndOfFile() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        String path = "/runtime/example.txt";
+        runtime.fileSystem.writeText(
+            path, "before\nhit\nafter"
+        );
+        SkillRuntimeSearchTools tools = new SkillRuntimeSearchTools(runtime);
+        String result = tools.grep("hit", path, null, "content",
+                               null, Integer.MAX_VALUE, null,
+                            true, null, null,
+                                  null, null, null
+        );
+        assertEquals(
+            path + ":2:  hit\n"
+                + path + ":3- after",
+            result
+        );
+    }
+
+    @Test
     public void configuredFilePublisherAddsToolAndPublishesRuntimeStream() throws Exception {
         File skillDirectory = temporaryFolder.newFolder("attachment-skill");
         Files.write(new File(skillDirectory, "SKILL.md").toPath(),
