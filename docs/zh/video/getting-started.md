@@ -55,6 +55,16 @@ loopling：
 </dependency>
 ```
 
+HaryAI：
+
+```xml
+<dependency>
+    <groupId>com.agentsflex</groupId>
+    <artifactId>agents-flex-video-haryai</artifactId>
+    <version>${agents-flex.version}</version>
+</dependency>
+```
+
 两个模块都会传递依赖 `agents-flex-core`，通常不需要再次显式引入。
 
 ## 第二步：配置 API Key
@@ -263,5 +273,6 @@ request.setLastFrame(Image.ofUrl("https://example.com/last.png"));
 - [HappyHorse 视频生成](./happyhorse)
 - [火山引擎视频生成](./volcengine)
 - [loopling 视频生成](./loopling)
+- [HaryAI 视频生成](./haryai)
 
 </div>
