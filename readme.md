@@ -34,7 +34,7 @@ It is suitable for building intelligent customer service, enterprise knowledge b
 | `agents-flex-chat` | Chat model integrations: OpenAI-compatible APIs, Qwen, Ollama, DeepSeek, LiteLLM, llmman |
 | `agents-flex-embedding` | Embedding model integrations: OpenAI, Ollama, Qwen |
 | `agents-flex-image` | Image model integrations: OpenAI, Gemini, Qwen, Alibaba Cloud, Gitee, Qianfan, SiliconFlow, Stability, Tencent, Volcengine |
-| `agents-flex-video` | Asynchronous video generation and editing: Alibaba Cloud Model Studio and Volcengine Ark |
+| `agents-flex-video` | Asynchronous video generation and editing: Alibaba Cloud Model Studio, Volcengine Ark, and loopling |
 | `agents-flex-3d` | Asynchronous 3D model generation: Alibaba Cloud Model Studio Tripo, Volcengine Seed3D, Meshy, and Tencent TokenHub |
 | `agents-flex-audio` | Speech-to-text and text-to-speech: Alibaba Cloud, Tencent Cloud, Volcengine, Telnyx |
 | `agents-flex-ocr` | OCR model integrations: Baidu AI Cloud, Gitee AI, and MinerU |

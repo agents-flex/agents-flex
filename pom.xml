@@ -302,6 +302,11 @@
                 <artifactId>agents-flex-video-volcengine</artifactId>
                 <version>${revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.agentsflex</groupId>
+                <artifactId>agents-flex-video-loopling</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <!--video model end-->
 
             <!--3d model start-->
