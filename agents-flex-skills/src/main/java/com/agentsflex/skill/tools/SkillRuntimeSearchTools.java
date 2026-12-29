@@ -386,11 +386,16 @@ public class SkillRuntimeSearchTools {
         String prefix = "/".equals(normalizedRoot) ? normalizedRoot : normalizedRoot + "/";
         String relative = normalizedFile.startsWith(prefix)
             ? normalizedFile.substring(prefix.length()) : normalizedFile;
-        String effective = pattern.startsWith("**/") ? pattern : "**/" + pattern;
-        PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + effective);
+        String basePattern, recursivePattern;
+        while (pattern.length() > 3 && pattern.startsWith("**/")) {
+            pattern = pattern.substring(3);
+        }
+        basePattern = pattern;
+        recursivePattern = basePattern.startsWith("**/") ? basePattern : "**/" + basePattern;
+        PathMatcher baseMatcher = FileSystems.getDefault().getPathMatcher("glob:" + basePattern);
+        PathMatcher recursiveMatcher = FileSystems.getDefault().getPathMatcher("glob:" + recursivePattern);
         Path relativePath = Paths.get(relative);
-        return matcher.matches(relativePath) || matcher.matches(relativePath.getFileName())
-            || FileSystems.getDefault().getPathMatcher("glob:" + pattern).matches(relativePath);
+        return baseMatcher.matches(relativePath) || recursiveMatcher.matches(relativePath);
     }
 
     private static boolean isIgnored(String path, String root) {

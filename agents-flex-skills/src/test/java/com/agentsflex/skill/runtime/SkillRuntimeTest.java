@@ -227,7 +227,21 @@ public class SkillRuntimeTest {
             result
         );
     }
+    @Test
+    public void globWithLeadingDoubleStarMatchesFilesInSearchRoot() {
+        RecordingRuntime runtime = new RecordingRuntime();
+        runtime.fileSystem.writeText("/runtime/src/Main.java", "class Main {}");
+        runtime.fileSystem.writeText("/runtime/src/nested/Other.java", "class Other {}");
+        runtime.fileSystem.writeText("/runtime/src/readme.md", "readme");
 
+        SkillRuntimeSearchTools tools = new SkillRuntimeSearchTools(runtime);
+        String result = tools.glob("**/*.java", "/runtime/src");
+        assertTrue(result.contains("/runtime/src/Main.java"));
+        assertTrue(result.contains("/runtime/src/nested/Other.java"));
+        assertFalse(result.contains("/runtime/src/readme.md"));
+
+        assertEquals("/runtime/src/nested/Other.java", tools.glob("**/nested/*.java", "/runtime/src"));
+    }
     @Test
     public void grepClampsLargeTrailingContextToEndOfFile() {
         RecordingRuntime runtime = new RecordingRuntime();
