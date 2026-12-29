@@ -396,6 +396,9 @@ public class SkillRuntimeSearchTools {
     private static boolean isIgnored(String path, String root) {
         String normalizedPath = path.replace('\\', '/');
         String normalizedRoot = normalizeRoot(root);
+        if(normalizedPath.equals(normalizedRoot)) {
+            return false;
+        }
         String prefix = "/".equals(normalizedRoot) ? normalizedRoot : normalizedRoot + "/";
         String relative = normalizedPath.startsWith(prefix)
             ? normalizedPath.substring(prefix.length()) : normalizedPath;
