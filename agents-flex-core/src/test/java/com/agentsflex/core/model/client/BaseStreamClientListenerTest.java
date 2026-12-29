@@ -121,6 +121,27 @@ public class BaseStreamClientListenerTest {
     }
 
     @Test
+    public void everyToolCallOfADeltaIsKept() {
+        Recorder recorder = stream(
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[" +
+                "{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Paris\\\"}\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[" +
+                "{\"index\":1,\"id\":\"c2\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Rome\\\"}\"}}," +
+                "{\"index\":2,\"id\":\"c3\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{\\\"city\\\":\\\"Rome\\\"}\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+            "[DONE]");
+
+        List<ToolCall> calls = recorder.context.getFullMessage().getToolCalls();
+        assertEquals(3, calls.size());
+        assertEquals("c1", calls.get(0).getId());
+        assertEquals("Paris", calls.get(0).getArgsMap().get("city"));
+        assertEquals("c2", calls.get(1).getId());
+        assertEquals("Rome", calls.get(1).getArgsMap().get("city"));
+        assertEquals("c3", calls.get(2).getId());
+        assertEquals("get_time", calls.get(2).getName());
+    }
+
+    @Test
     public void nothingIsDeliveredAfterAnUnreadableEvent() {
         Recorder recorder = stream(PARTIAL, "not json", PARTIAL, "[DONE]");
 
