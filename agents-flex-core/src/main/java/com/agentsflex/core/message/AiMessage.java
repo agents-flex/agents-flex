@@ -287,18 +287,18 @@ public class AiMessage extends AbstractTextMessage<AiMessage> {
             return;
         }
 
-        ToolCall lastCall = this.toolCalls.get(this.toolCalls.size() - 1);
+        // 正常情况下 delta 部分只有 1 条，但部分供应商会在同一个 delta 中返回多个完整的工具调用
+        for (ToolCall deltaCall : deltaCalls) {
+            ToolCall lastCall = this.toolCalls.get(this.toolCalls.size() - 1);
 
-        // 正常情况下 delta 部分只有 1 条
-        ToolCall deltaCall = deltaCalls.get(0);
-
-        // 新增
-        if (isNewCall(deltaCall, lastCall)) {
-            this.toolCalls.add(deltaCall);
-        }
-        // 合并
-        else {
-            mergeSingleCall(lastCall, deltaCall);
+            // 新增
+            if (isNewCall(deltaCall, lastCall)) {
+                this.toolCalls.add(deltaCall);
+            }
+            // 合并
+            else {
+                mergeSingleCall(lastCall, deltaCall);
+            }
         }
     }
 
