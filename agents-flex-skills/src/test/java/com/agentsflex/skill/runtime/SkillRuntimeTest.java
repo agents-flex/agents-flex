@@ -101,6 +101,23 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void editLeavesNonUtf8FileUntouched() throws Exception {
+        File file = temporaryFolder.newFile("latin1.txt");
+        byte[] original = "caf\u00e9\nold\n".getBytes(StandardCharsets.ISO_8859_1);
+        Files.write(file.toPath(), original);
+
+        Map<String, Object> editArgs = new HashMap<>();
+        editArgs.put("filePath", file.getAbsolutePath());
+        editArgs.put("old_string", "old");
+        editArgs.put("new_string", "new");
+        Object result = tool(SkillsTool.builder().runtime(new LocalSkillRuntime()).buildTools(), "edit")
+            .invoke(editArgs);
+
+        assertTrue(String.valueOf(result), String.valueOf(result).startsWith("Error"));
+        assertArrayEquals(original, Files.readAllBytes(file.toPath()));
+    }
+
+    @Test
     public void fileAndSearchToolsUseRuntimeFileSystem() throws Exception {
         File skillDirectory = temporaryFolder.newFolder("runtime-files");
         Files.write(new File(skillDirectory, "SKILL.md").toPath(),
