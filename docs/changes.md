@@ -1,5 +1,108 @@
 # Agents-Flex ChangeLog
 
+## v2.3.6 20261230
+- fix(core): keep every tool call of a streamed delta
+- fix(skills): do not ignore explicit single-file search targets
+- fix(skills): match search-root files for leading `**/` glob patterns
+- fix(skills): preserve OpenSandbox stat errors for non-missing files
+- feat(websearch): add Olostep search provider
+- fix(skills): mark matched lines accurately in grep context output
+- feat(video): add Loopling video provider
+- fix(rerank): avoid mutating input and handle partial rerank results
+- fix(skills): resolve relative search root in SkillRuntimeSearchTools
+- docs(3d): add resource generation guide, provider navigation and Three.js quick start
+- docs(async-task): document 3D generation, routing, recovery and live verification
+- test(demos): verify persistent 3D generation against live providers
+- test(async-task): restore multiview 3D jobs and assets from JDBC after restart
+- test(async-task): verify 3D routing, cancellation and retry without resubmission
+- test(async-task): cover 3D media validation, state transitions and query failures
+- feat(async-task): adapt 3D generation and polling to persistent workers
+- fix(skill): correct expiration messages for published file links
+- fix(skill): prevent integer overflow when calculating the read end line
+- fix(skill): preserve exit status and error messages when truncating shell output
+- feat(demos): preview generated GLB and STL models in a Three.js viewer
+- fix(video): keep polling a task when a status query returns 429 or 5xx
+- feat(3d): add Tripo v3 adapter for text, image and multiview generation
+- feat(gitee-3d): add Idol Gaussian splatting model support
+- feat(3d): add Gitee AI Moark adapter for Hunyuan3D-2 and Hi3DGen
+- fix(core): do not complete tool arguments cut at the output limit
+- fix(3d): preserve TokenHub job IDs during polling and verify generated GLB files
+- style(3d): reformat Java code with 4-space indentation and Javadoc
+- docs: format and annotate 3D model code
+- fix(3d): map TokenHub multiview input correctly
+- fix(3d): align Tencent adapter with current task schema
+- feat(3d): add Tencent TokenHub adapter
+- feat(3d): add Meshy v2 adapter
+- feat(3d): add Volcengine Seed3D adapter
+- feat(3d): add core and Aliyun Tripo adapter
+- fix(core): report error events that arrive inside a stream
+- fix(chroma): compute the score from the distance type of the collection
+- fix(skill): capture configured runtime when building skill tools
+- fix(skill): anchor edit snippets to the actual replacement position
+- feat(audio): add Telnyx speech-to-text and text-to-speech module
+- fix(doc-extractor): keep HTML content whose class only contains "ad", "adv" or "hot"
+- fix(core): decode escapes in single-quoted tool argument strings
+- feat(websearch): add SearchApi search provider
+- feat(websearch): TinyFish error hints, code-point query limit, domain normalising
+- feat(websearch): add TinyFish search provider
+- fix(core): keep the outer object when tool arguments miss the closing brace
+- docs(mcp): add zero-auth Streamable HTTP public example
+- fix(core): do not split surrogate pairs in SimpleDocumentSplitter
+- docs(changes): add horizontal rule separators between changelog sections
+- fix(skills): prevent early termination and index errors when grep receives only an offset
+
+---
+- fix(core): 保留流式增量消息中的所有工具调用。
+- fix(skills): 显式指定单个文件作为搜索目标时，不再忽略该文件。
+- fix(skills): 让以 `**/` 开头的 glob 模式也能匹配搜索根目录下的文件。
+- fix(skills): 保留 OpenSandbox 的 stat 操作中除文件不存在以外的错误。
+- feat(websearch): 新增 Olostep 搜索服务。
+- fix(skills): 在 grep 的上下文输出中准确标记匹配行。
+- feat(video): 新增 Loopling 视频生成服务。
+- fix(rerank): 避免修改重排序输入，并处理仅返回部分结果的情况。
+- fix(skills): 在 SkillRuntimeSearchTools 中正确解析相对路径指定的搜索根目录。
+- docs(3d): 新增 3D 资源生成指南、服务商导航和 Three.js 快速入门。
+- docs(async-task): 补充 3D 生成、任务路由、恢复和真实服务验证文档。
+- test(demos): 使用真实服务验证持久化 3D 生成任务。
+- test(async-task): 验证重启后能通过 JDBC 恢复多视图 3D 任务及其资源。
+- test(async-task): 验证 3D 任务路由、取消和重试行为，确保不会重复提交任务。
+- test(async-task): 覆盖 3D 媒体校验、状态转换和查询失败场景。
+- feat(async-task): 让持久化任务执行器支持 3D 生成和轮询。
+- fix(skill): 修正已发布文件链接的有效期提示。
+- fix(skill): 防止计算读取结束行号时发生整数溢出。
+- fix(skill): 截断 Shell 输出时保留退出状态和错误信息。
+- feat(demos): 使用 Three.js 查看器预览生成的 GLB 和 STL 模型。
+- fix(video): 查询任务状态返回 429 或 5xx 时继续轮询。
+- feat(3d): 新增 Tripo v3 适配器，支持通过文本、单张图片和多视图生成 3D 模型。
+- feat(gitee-3d): 增加对 Idol 高斯泼溅模型的支持。
+- feat(3d): 新增 Gitee AI Moark 适配器，支持 Hunyuan3D-2 和 Hi3DGen。
+- fix(core): 工具参数因达到输出上限而被截断时，不再自动补全。
+- fix(3d): 轮询时保留 TokenHub 任务 ID，并校验生成的 GLB 文件。
+- style(3d): 统一 Java 代码的四空格缩进和 Javadoc 格式。
+- docs: 整理 3D 模型代码格式并补充注释。
+- fix(3d): 修正 TokenHub 多视图输入的映射。
+- fix(3d): 将腾讯适配器调整为当前的任务数据结构。
+- feat(3d): 新增腾讯 TokenHub 适配器。
+- feat(3d): 新增 Meshy v2 适配器。
+- feat(3d): 新增火山引擎 Seed3D 适配器。
+- feat(3d): 新增 3D 核心功能和阿里云 Tripo 适配器。
+- fix(core): 上报流式响应中收到的错误事件。
+- fix(chroma): 根据集合的距离度量类型计算得分。
+- fix(skill): 构建技能工具时保留已配置的运行时实例。
+- fix(skill): 根据实际替换位置定位编辑结果中的代码片段。
+- feat(audio): 新增 Telnyx 语音转文字和文字转语音模块。
+- fix(doc-extractor): 保留 CSS 类名中仅含有 “ad”、“adv” 或 “hot” 子串的 HTML 内容。
+- fix(core): 解析单引号工具参数字符串中的转义字符。
+- feat(websearch): 新增 SearchApi 搜索服务。
+- feat(websearch): 完善 TinyFish 错误提示，按 Unicode 码点限制查询长度并规范化域名。
+- feat(websearch): 新增 TinyFish 搜索服务。
+- fix(core): 工具参数缺少右花括号时保留最外层对象。
+- docs(mcp): 新增无需认证的公共 Streamable HTTP 服务示例。
+- fix(core): 避免 SimpleDocumentSplitter 拆分 Unicode 代理对。
+- docs(changes): 在更新日志的英文和中文列表之间添加水平分隔线。
+- fix(skills): 修复 grep 仅传入 offset 时提前结束遍历并抛出下标越界异常的问题。
+
+
 ## v2.3.5 20261221
 - feat(audio): add speech diarization metadata support
 - refactor(audio): migrate Volcengine STT to realtime protocol
