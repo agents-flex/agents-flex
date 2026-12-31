@@ -21,6 +21,9 @@ import com.agentsflex.skill.runtime.SkillFileInfo;
 import com.agentsflex.skill.runtime.SkillRuntime;
 import com.agentsflex.skill.runtime.SkillRuntimeFileSystem;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -154,7 +157,17 @@ public class SkillRuntimeFileTools {
             if (info == null || info.isDirectory()) {
                 return "Error: File does not exist in " + runtime.getName() + " runtime: " + filePath;
             }
-            String original = files.readText(filePath, MAX_EDIT_BYTES);
+            String original;
+            try {
+                // 严格解码：非 UTF-8 文件若被宽松解码再写回，会破坏替换范围之外的字节。
+                original = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(files.readBytes(filePath, MAX_EDIT_BYTES)))
+                    .toString();
+            } catch (CharacterCodingException e) {
+                return "Error: File is not valid UTF-8 and was left unchanged: " + filePath;
+            }
             int occurrences = countOccurrences(original, oldString);
             if (occurrences == 0) {
                 return "Error: old_string not found in file: " + filePath;
