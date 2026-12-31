@@ -7,6 +7,7 @@
 package com.agentsflex.agent;
 
 import com.agentsflex.agent.loader.InMemoryAgentLoader;
+import com.agentsflex.agent.store.AgentTurnStore;
 import com.agentsflex.agent.store.InMemoryAgentTurnStore;
 import com.agentsflex.agent.tool.ToolApprovalDecision;
 import com.agentsflex.core.message.AiMessage;
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.agentsflex.agent.AgentScenarioTestSupport.tool;
 import static com.agentsflex.agent.AgentScenarioTestSupport.toolCalls;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /** 验证审批、重试、Snapshot 与预算共同工作时的执行语义。 */
@@ -128,6 +130,40 @@ public class AgentResilienceScenarioTest {
     }
 
     @Test
+    public void shouldScheduleAndResumeRetriesUsingTheStoreClock() {
+        AgentScenarioTestSupport.QueueChatModel model =
+            new AgentScenarioTestSupport.QueueChatModel();
+        model.enqueue(prompt -> {
+            throw new RuntimeException("temporary model failure");
+        });
+        model.enqueue(prompt -> new AiMessage("recovered"));
+        Agent agent = Agent.builder("retry-clock-agent")
+            .chatModel(model)
+            .executionPolicy(AgentExecutionPolicy.builder()
+                .retryPolicy(AgentRetryPolicy.builder().maxRetries(1).initialDelayMillis(500).build())
+                .build())
+            .build();
+        ClockedTurnStore store = new ClockedTurnStore();
+        InMemoryAgentLoader loader = new InMemoryAgentLoader(agent);
+        store.now = 1000L;
+        AgentTurn scheduled = new AgentRunner(store, loader).run(agent, "execute");
+        assertEquals(AgentTurnStatus.RETRY_SCHEDULED, scheduled.getStatus());
+        assertEquals(1500L, scheduled.getNextRunnableAt());
+        assertEquals(1500L, scheduled.getSuspension().getNextRunnableAt());
+
+        AgentRunner retryRunner = new AgentRunner(store, loader);
+        store.now = 1499L;
+        assertThrows(IllegalStateException.class,
+            () -> retryRunner.resume(scheduled.getId(), AgentResumeCommand.retry()));
+        assertEquals(1, model.getCallCount());
+
+        store.now = 1500L;
+        AgentTurn completed = retryRunner.resume(scheduled.getId(), AgentResumeCommand.retry());
+        assertEquals(AgentTurnStatus.COMPLETED, completed.getStatus());
+        assertEquals(2, model.getCallCount());
+    }
+
+    @Test
     public void shouldLetTimeBudgetStopScheduledRetryBeforeSecondSideEffect() throws Exception {
         AgentScenarioTestSupport.QueueChatModel model =
             new AgentScenarioTestSupport.QueueChatModel();
@@ -189,5 +225,22 @@ public class AgentResilienceScenarioTest {
             .startsWith("maxTotalTokens (used="));
         assertEquals(0, executions.get());
         assertEquals(13, turn.getTotalTokens());
+    }
+
+    private static final class ClockedTurnStore implements AgentTurnStore {
+        private final InMemoryAgentTurnStore delegate = new InMemoryAgentTurnStore();
+        private long now;
+
+        @Override public long currentTimeMillis() { return now; }
+        @Override public AgentTurnSnapshot load(String turnId) { return delegate.load(turnId); }
+        @Override public AgentTurnSnapshot findActiveTurn(String conversationId) {
+            return delegate.findActiveTurn(conversationId);
+        }
+        @Override public AgentTurnSnapshot save(AgentTurnSnapshot snapshot, long expectedVersion) {
+            return delegate.save(snapshot, expectedVersion);
+        }
+        @Override public boolean requestCancellation(String turnId) {
+            return delegate.requestCancellation(turnId);
+        }
     }
 }
