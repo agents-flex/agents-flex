@@ -20,6 +20,7 @@
         <module>agents-flex-chat-deepseek</module>
         <module>agents-flex-chat-litellm</module>
         <module>agents-flex-chat-llmman</module>
+        <module>agents-flex-chat-aiapi-network</module>
     </modules>
 
     <properties>
