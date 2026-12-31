@@ -118,16 +118,30 @@ public final class AsyncTaskWorker implements AutoCloseable {
         return claimed.size();
     }
 
-    private void submit(AsyncTask task) {
+    private AsyncTask currentClaim(AsyncTask claimed) {
+        // 批量领取后逐个调用，前一项执行期间后续任务可能已被取消或被其他 Worker 接管。
+        AsyncTask current = store.load(claimed.getId());
+        if (current == null || !sameLease(current, claimed) || current.getStatus() != claimed.getStatus()) return null;
+        if (current.getVersion() != claimed.getVersion() && !current.isCancellationRequested()) return null;
+        return current;
+    }
+
+    private void submit(AsyncTask claimed) {
+        boolean submissionStarted = false;
         try {
+            AsyncTask task = currentClaim(claimed);
+            if (task == null) return;
+            long now = store.currentTimeMillis();
+            if (now >= task.getLeaseUntil()) return;
             // 外部提交前优先处理取消和截止时间，避免为已无业务价值的任务创建远端资源。
             if (task.isCancellationRequested()) {
                 task.setStatus(AsyncTaskStatus.CANCELED);
                 task.setErrorMessage("Task was canceled before submission");
-            } else if (store.currentTimeMillis() >= task.getDeadlineAt()) {
+            } else if (now >= task.getDeadlineAt()) {
                 task.setStatus(AsyncTaskStatus.TRACKING_TIMED_OUT);
                 task.setErrorMessage("Task deadline exceeded before submission");
             } else {
+                submissionStarted = true;
                 submitProvider(task);
             }
             // 提交期间可能发生并发取消，保存供应商结果前必须再次读取并合并单调取消标记。
@@ -135,10 +149,10 @@ public final class AsyncTaskWorker implements AutoCloseable {
             task.setUpdatedAt(store.currentTimeMillis());
             store.save(task, task.getVersion());
         } catch (RuntimeException error) {
-            recordSubmitFailure(task, error);
+            recordSubmitFailure(claimed, error, submissionStarted);
         } finally {
             // 无论外部调用或保存是否成功都释放当前租约；owner/leaseId 不匹配时 Store 会幂等忽略。
-            store.releaseLease(task.getId(), workerId, task.getLeaseId());
+            store.releaseLease(claimed.getId(), workerId, claimed.getLeaseId());
         }
     }
 
@@ -177,13 +191,19 @@ public final class AsyncTaskWorker implements AutoCloseable {
         }
     }
 
-    private void recordSubmitFailure(AsyncTask claimed, RuntimeException error) {
+    private void recordSubmitFailure(AsyncTask claimed, RuntimeException error, boolean submissionStarted) {
         try {
             // 重新加载是为了合并并发取消/版本变化，并确认租约没有被其他 Worker 接管。
             AsyncTask current = store.load(claimed.getId());
-            if (current == null || !sameLease(current, claimed)) return;
-            current.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
-            current.setErrorMessage(error.getMessage());
+            if (current == null || !sameLease(current, claimed) || current.getStatus() != AsyncTaskStatus.SUBMITTING) return;
+            if (submissionStarted) {
+                current.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
+                current.setErrorMessage(error.getMessage());
+            } else {
+                // 预检失败时尚未调用供应商，可以安全地重新排队。
+                log.warn("Failed to check async task before submission, taskId={}", claimed.getId(), error);
+                current.setStatus(current.isCancellationRequested() ? AsyncTaskStatus.CANCELED : AsyncTaskStatus.PENDING_SUBMIT);
+            }
             current.setUpdatedAt(store.currentTimeMillis());
             store.save(current, current.getVersion());
         } catch (RuntimeException saveError) {
@@ -191,9 +211,13 @@ public final class AsyncTaskWorker implements AutoCloseable {
         }
     }
 
-    private void process(AsyncTask task) {
+    private void process(AsyncTask claimed) {
+        boolean queryStarted = false;
         try {
+            AsyncTask task = currentClaim(claimed);
+            if (task == null) return;
             long now = store.currentTimeMillis();
+            if (now >= task.getLeaseUntil()) return;
             // 查询供应商之前先处理本地取消和跟踪截止时间，避免无意义的外部请求。
             if (task.isCancellationRequested()) {
                 task.setStatus(AsyncTaskStatus.CANCELED);
@@ -202,6 +226,7 @@ public final class AsyncTaskWorker implements AutoCloseable {
                 task.setStatus(AsyncTaskStatus.TRACKING_TIMED_OUT);
                 task.setErrorMessage("Task tracking deadline exceeded");
             } else {
+                queryStarted = true;
                 queryProvider(task, now);
             }
             // 查询期间仍可能收到取消请求；最终保存前再次合并可保证取消不会丢失。
@@ -209,10 +234,11 @@ public final class AsyncTaskWorker implements AutoCloseable {
             task.setUpdatedAt(store.currentTimeMillis());
             store.save(task, task.getVersion());
         } catch (RuntimeException error) {
-            handleQueryError(task, error);
+            if (queryStarted) handleQueryError(claimed, error);
+            else log.warn("Failed to check async task before query, taskId={}", claimed.getId(), error);
         } finally {
             // 释放只针对本次领取生成的 leaseId，过期 Worker 无法释放新 Worker 的租约。
-            store.releaseLease(task.getId(), workerId, task.getLeaseId());
+            store.releaseLease(claimed.getId(), workerId, claimed.getLeaseId());
         }
     }
 

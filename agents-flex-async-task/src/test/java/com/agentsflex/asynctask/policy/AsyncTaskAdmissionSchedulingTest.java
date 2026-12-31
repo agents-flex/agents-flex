@@ -26,8 +26,11 @@ import com.agentsflex.asynctask.store.*;
 import org.junit.Test;
 
 import java.io.Serializable;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
@@ -183,6 +186,67 @@ public class AsyncTaskAdmissionSchedulingTest {
         assertEquals(AsyncTaskStatus.CANCELED, store.load(canceled.getId()).getStatus());
         assertEquals(AsyncTaskStatus.TRACKING_TIMED_OUT, store.load(expired.getId()).getStatus());
         assertEquals(0, submissions.get());
+    }
+
+    @Test
+    public void shouldSkipSubmissionCanceledWhileProcessingEarlierTaskInBatch() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        for (int i = 1; i <= 3; i++) {
+            AsyncTask task = pending("task-" + i, "p", "a", "t", 0, i);
+            task.setHandlerKey("handler");
+            store.create(task);
+        }
+        List<String> calls = new ArrayList<>();
+        AsyncTaskHandler<PersistedRequest> handler = behaviorHandler((params, context) -> {
+            calls.add(params.value);
+            if ("task-1".equals(params.value)) {
+                assertTrue(store.requestCancellation("task-2"));
+            }
+            return submitResult(AsyncTaskStatus.SUBMITTED, new TaskQueryParams("external-" + params.value));
+        });
+        AsyncTaskWorker worker = new AsyncTaskWorker("worker", store,
+            new InMemoryAsyncTaskHandlerRegistry().register(handler),
+            new ExponentialAsyncTaskRetryPolicy(1, 1, 10, 1), 10_000);
+
+        assertEquals(3, worker.submitDueTasks(3));
+        assertEquals(Arrays.asList("task-1", "task-3"), calls);
+        assertEquals(AsyncTaskStatus.SUBMITTED, store.load("task-1").getStatus());
+        assertEquals(AsyncTaskStatus.CANCELED, store.load("task-2").getStatus());
+        assertNull(store.load("task-2").getLeaseId());
+        assertEquals(AsyncTaskStatus.SUBMITTED, store.load("task-3").getStatus());
+    }
+
+    @Test
+    public void shouldRetryAStoreReadFailureWithoutChargingItToTheProvider() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        AtomicBoolean failRead = new AtomicBoolean(true);
+        AsyncTaskStore flaky = (AsyncTaskStore) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{AsyncTaskStore.class}, (proxy, method, args) -> {
+                if ("load".equals(method.getName()) && failRead.getAndSet(false)) {
+                    throw new IllegalStateException("temporary read failure");
+                }
+                return method.invoke(store, args);
+            });
+        AtomicInteger submissions = new AtomicInteger();
+        InMemoryAsyncTaskHandlerRegistry registry = new InMemoryAsyncTaskHandlerRegistry()
+            .register(handler(submissions, new ArrayList<>(), false));
+        AsyncTask queued = new AsyncTaskManager(store, registry).submit(
+            new PersistedRequest("request"), 60_000, options("p", "a", "t", 0, 0));
+        AsyncTaskWorker worker = new AsyncTaskWorker("worker", flaky, registry,
+            new ExponentialAsyncTaskRetryPolicy(1, 1, 10, 1), 10_000);
+
+        assertEquals(1, worker.submitDueTasks(1));
+        assertEquals(0, submissions.get());
+        assertEquals(AsyncTaskStatus.PENDING_SUBMIT, store.load(queued.getId()).getStatus());
+        assertEquals(1, worker.submitDueTasks(1));
+        assertEquals(1, submissions.get());
+        failRead.set(true);
+        assertEquals(1, worker.queryDueTasks(1));
+        AsyncTask saved = store.load(queued.getId());
+        assertEquals(AsyncTaskStatus.SUBMITTED, saved.getStatus());
+        assertEquals(0, saved.getConsecutiveErrors());
+        assertEquals(0, saved.getQueryCount());
+        assertNull(saved.getLeaseId());
     }
 
     @Test
