@@ -289,17 +289,29 @@ public class AiMessage extends AbstractTextMessage<AiMessage> {
 
         // 正常情况下 delta 部分只有 1 条，但部分供应商会在同一个 delta 中返回多个完整的工具调用
         for (ToolCall deltaCall : deltaCalls) {
-            ToolCall lastCall = this.toolCalls.get(this.toolCalls.size() - 1);
-
-            // 新增
-            if (isNewCall(deltaCall, lastCall)) {
+            ToolCall existing = findToolCall(deltaCall);
+            if (existing == null) {
                 this.toolCalls.add(deltaCall);
-            }
-            // 合并
-            else {
-                mergeSingleCall(lastCall, deltaCall);
+            } else {
+                mergeSingleCall(existing, deltaCall);
             }
         }
+    }
+
+    private ToolCall findToolCall(ToolCall deltaCall) {
+        ToolCall lastCall = toolCalls.get(toolCalls.size() - 1);
+        if (deltaCall.getIndex() != null) {
+            for (int pos = toolCalls.size() - 1; pos >= 0; pos--) {
+                ToolCall call = toolCalls.get(pos);
+                if (!deltaCall.getIndex().equals(call.getIndex())) continue;
+                if (StringUtil.noText(call.getId()) || StringUtil.noText(deltaCall.getId())
+                    || deltaCall.getId().equals(call.getId())) {
+                    return call;
+                }
+            }
+            if (lastCall.getIndex() != null) return null;
+        }
+        return isNewCall(deltaCall, lastCall) ? null : lastCall;
     }
 
     private boolean isNewCall(ToolCall deltaCall, ToolCall lastCall) {
@@ -319,6 +331,9 @@ public class AiMessage extends AbstractTextMessage<AiMessage> {
     }
 
     private void mergeSingleCall(ToolCall existing, ToolCall delta) {
+        if (delta.getIndex() != null) {
+            existing.setIndex(delta.getIndex());
+        }
         if (delta.getArguments() != null) {
             if (existing.getArguments() == null) {
                 existing.setArguments("");

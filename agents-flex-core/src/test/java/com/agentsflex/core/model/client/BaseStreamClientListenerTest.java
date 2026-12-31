@@ -142,6 +142,55 @@ public class BaseStreamClientListenerTest {
     }
 
     @Test
+    public void interleavedArgumentsFollowTheToolCallIndex() {
+        Recorder recorder = stream(
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[" +
+                "{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\"}}," +
+                "{\"index\":1,\"id\":\"c2\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[" +
+                "{\"index\":1,\"function\":{\"arguments\":\"\\\"Rome\\\"}\"}}," +
+                "{\"index\":0,\"function\":{\"arguments\":\"\\\"Paris\\\"}\"}}]}}]}",
+            "[DONE]");
+
+        List<ToolCall> calls = recorder.context.getFullMessage().getToolCalls();
+        assertEquals(2, calls.size());
+        assertEquals("c1", calls.get(0).getId());
+        assertEquals("{\"city\":\"Paris\"}", calls.get(0).getArguments());
+        assertEquals("c2", calls.get(1).getId());
+        assertEquals("{\"city\":\"Rome\"}", calls.get(1).getArguments());
+    }
+
+    @Test
+    public void differentIdsStartSeparateCallsEvenWhenTheIndexIsReused() {
+        Recorder recorder = stream(
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{}\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c2\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}",
+            "[DONE]");
+
+        List<ToolCall> calls = recorder.context.getFullMessage().getToolCalls();
+        assertEquals(2, calls.size());
+        assertEquals("c2", calls.get(1).getId());
+        assertEquals("{}", calls.get(1).getArguments());
+    }
+
+    @Test
+    public void missingIndicesFallBackToTheLastCall() {
+        Recorder recorder = stream(
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"}\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"c2\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\" \",\"name\":\"get_time\"}}]}}]}",
+            "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"}\"}}]}}]}",
+            "[DONE]");
+
+        List<ToolCall> calls = recorder.context.getFullMessage().getToolCalls();
+        assertEquals(2, calls.size());
+        assertEquals("{}", calls.get(0).getArguments());
+        assertEquals("{ }", calls.get(1).getArguments());
+    }
+
+    @Test
     public void nothingIsDeliveredAfterAnUnreadableEvent() {
         Recorder recorder = stream(PARTIAL, "not json", PARTIAL, "[DONE]");
 

@@ -28,9 +28,11 @@ import java.util.Set;
 
 public class ToolCall implements Serializable, Copyable<ToolCall> {
 
+    private static final long serialVersionUID = 1909268749852728287L;
     private static final Logger log = org.slf4j.LoggerFactory.getLogger(ToolCall.class);
 
     private String id;
+    private transient Integer index;
     private String name;
     private String arguments;
     private Boolean cut;
@@ -50,6 +52,14 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public Integer getIndex() {
+        return index;
+    }
+
+    public void setIndex(Integer index) {
+        this.index = index;
     }
 
     public String getName() {
@@ -172,6 +182,7 @@ public class ToolCall implements Serializable, Copyable<ToolCall> {
     public ToolCall copy() {
         ToolCall copy = new ToolCall();
         copy.id = this.id;
+        copy.index = this.index;
         copy.name = this.name;
         copy.arguments = this.arguments;
         copy.cut = this.cut;
