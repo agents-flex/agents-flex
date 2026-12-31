@@ -395,6 +395,18 @@ public class SkillRuntimeTest {
     }
 
     @Test
+    public void localRuntimeSignalsEofWhenNoInputIsProvided() {
+        org.junit.Assume.assumeTrue(new File("/bin/bash").isFile());
+        try(LocalSkillRuntime runtime = new LocalSkillRuntime()) {
+            String command = "if IFS= read -r line; then echo input; else echo eof; fi";
+            SkillExecutionRequest request = new SkillExecutionRequest(command, null, 2000, Collections.emptyMap());
+            SkillExecutionResult result = runtime.execute(request);
+            assertFalse("The child was left waiting for stdin", result.isTimedOut());
+            assertEquals(0, result.getExitCode());
+            assertEquals("eof", result.getStdout().trim());
+        }
+    }
+    @Test
     public void localRuntimeExecutesInConfiguredWorkingDirectory() throws Exception {
         File directory = temporaryFolder.newFolder("working-directory");
         SkillExecutionResult result = new LocalSkillRuntime().execute(

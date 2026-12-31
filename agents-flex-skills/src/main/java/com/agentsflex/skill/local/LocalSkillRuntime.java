@@ -140,6 +140,7 @@ public class LocalSkillRuntime implements SkillRuntime {
             }
 
             process = builder.start();
+            process.getOutputStream().close();
             // stdout 和 stderr 必须并行读取，否则任一管道写满都可能使子进程永久阻塞。
             StreamCollector stdout = new StreamCollector(process.getInputStream());
             StreamCollector stderr = new StreamCollector(process.getErrorStream());
