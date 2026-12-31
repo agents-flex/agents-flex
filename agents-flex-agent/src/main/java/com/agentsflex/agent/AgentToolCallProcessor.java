@@ -701,7 +701,7 @@ final class AgentToolCallProcessor {
             submitted = true;
             return timeout <= 0 ? task.get() : task.get(timeout, TimeUnit.MILLISECONDS);
         } catch (TimeoutException error) {
-            task.cancel(true);
+            registration.stop();
             throw new IllegalStateException(
                 "tool execution exceeded timeout: " + timeout + "ms", error);
         } catch (InterruptedException error) {
