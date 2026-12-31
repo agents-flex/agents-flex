@@ -140,7 +140,10 @@ public class LocalSkillRuntime implements SkillRuntime {
             }
 
             process = builder.start();
+
+            // 当前不支持交互式输入，立即关闭 stdin，让子进程能够收到 EOF。
             process.getOutputStream().close();
+
             // stdout 和 stderr 必须并行读取，否则任一管道写满都可能使子进程永久阻塞。
             StreamCollector stdout = new StreamCollector(process.getInputStream());
             StreamCollector stderr = new StreamCollector(process.getErrorStream());
