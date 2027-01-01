@@ -328,6 +328,7 @@ public class DefaultAiMessageParser implements AiMessageParser<JSONObject> {
                 if (functionObject != null) {
                     ToolCall toolCall = new ToolCall();
                     toolCall.setId(jsonObject.getString("id"));
+                    toolCall.setIndex(jsonObject.getInteger("index"));
                     toolCall.setName(functionObject.getString("name"));
                     Object arguments = functionObject.get("arguments");
                     if (arguments instanceof Map) {
