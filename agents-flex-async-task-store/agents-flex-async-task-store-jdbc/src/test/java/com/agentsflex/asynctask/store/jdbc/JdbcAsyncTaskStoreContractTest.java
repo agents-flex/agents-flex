@@ -18,18 +18,12 @@ package com.agentsflex.asynctask.store.jdbc;
 import com.agentsflex.asynctask.*;
 import com.agentsflex.asynctask.policy.*;
 import com.agentsflex.asynctask.store.*;
-import com.mysql.cj.jdbc.MysqlDataSource;
-import org.h2.jdbcx.JdbcDataSource;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.junit.Assert.*;
@@ -37,57 +31,48 @@ import static org.junit.Assert.*;
 /**
  * JDBC Store 契约测试。
  *
- * <p>测试使用 H2 但只依赖标准 JDBC 行为，重点保障完整快照恢复、乐观锁、调度顺序、
+ * <p>默认使用 H2，也可使用独立的外部数据库，重点保障完整快照恢复、乐观锁、调度顺序、
  * 延迟提交、租约 fencing 和并发领取，而不是只验证 SQL 能否执行。</p>
  */
 public class JdbcAsyncTaskStoreContractTest {
     @Test
-    public void shouldUseOracleCompatibleDatabaseTimeQuery() {
+    public void shouldUseDatabaseTimeQuery() {
         assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
             JdbcAsyncTaskStore.databaseTimeQuery("Oracle"));
         assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
             JdbcAsyncTaskStore.databaseTimeQuery("Oracle Database 23ai"));
-        assertEquals("SELECT CURRENT_TIMESTAMP",
+        assertEquals("SELECT CURRENT_TIMESTAMP(3)",
             JdbcAsyncTaskStore.databaseTimeQuery("MySQL"));
         assertEquals("SELECT CURRENT_TIMESTAMP",
             JdbcAsyncTaskStore.databaseTimeQuery("H2"));
     }
 
     private JdbcAsyncTaskStore store;
-    private DataSource dataSource;
-    private String tablePrefix;
+    private JdbcTestDatabase database;
 
-    /**
-     * 每个测试创建隔离的内存数据库，并验证 Schema 初始化可以重复执行。
-     */
     @Before
     public void setUp() {
-        tablePrefix = "test_async_" + UUID.randomUUID().toString().replace("-", "") + "_";
-        String mysqlUrl = System.getProperty("mysql.test.url");
-        if (mysqlUrl == null) {
-            JdbcDataSource h2 = new JdbcDataSource();
-            h2.setURL("jdbc:h2:mem:async_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
-            dataSource = h2;
-        } else {
-            MysqlDataSource mysql = new MysqlDataSource();
-            mysql.setURL(mysqlUrl);
-            mysql.setUser(System.getProperty("mysql.test.user", "root"));
-            mysql.setPassword(requiredEnv("MYSQL_TEST_PASSWORD"));
-            dataSource = mysql;
-        }
-        JdbcAsyncTaskStoreConfig config = JdbcAsyncTaskStoreConfig.builder(dataSource)
-            .tablePrefix(tablePrefix).build();
-        config.schema().createIfNotExists();
-        config.schema().createIfNotExists();
-        store = config.store();
+        database = new JdbcTestDatabase("jdbc:h2:mem:async_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+        database.openStore();
+        store = database.openStore();
     }
 
     @After
     public void tearDown() throws Exception {
-        if (dataSource == null || tablePrefix == null) return;
-        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "tasks");
-        }
+        if (database != null) database.close();
+    }
+
+    @Test
+    public void shouldRoundTripLargeSnapshotsOnCreateAndUpdate() {
+        String text = String.join("", Collections.nCopies(102400, "x"));
+        AsyncTask source = task("large", AsyncTaskStatus.SUBMITTED, 10, 100);
+        source.setResult(text);
+        store.create(source);
+        AsyncTask saved = store.load("large");
+        assertEquals(text, saved.getResult());
+        saved.setResult("更新" + text);
+        store.save(saved, saved.getVersion());
+        assertEquals("更新" + text, store.load("large").getResult());
     }
 
     /**
@@ -254,11 +239,5 @@ public class JdbcAsyncTaskStoreContractTest {
         } catch (Throwable error) {
             if (!type.isInstance(error)) throw error;
         }
-    }
-
-    private static String requiredEnv(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.isEmpty()) throw new IllegalStateException(name + " is required");
-        return value;
     }
 }

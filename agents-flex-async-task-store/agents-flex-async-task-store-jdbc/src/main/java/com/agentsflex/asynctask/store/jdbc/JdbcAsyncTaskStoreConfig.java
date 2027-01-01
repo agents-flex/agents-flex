@@ -52,8 +52,13 @@ public final class JdbcAsyncTaskStoreConfig {
         return tablePrefix;
     }
 
+    /** 返回显式设置的列类型或通用默认值。自动建表时按实际数据库选择默认类型。 */
     public String getBinaryColumnType() {
-        return binaryColumnType;
+        return binaryColumnType(JdbcAsyncTaskDialect.STANDARD);
+    }
+
+    String binaryColumnType(JdbcAsyncTaskDialect dialect) {
+        return binaryColumnType == null ? dialect.binaryType : binaryColumnType;
     }
 
     AsyncTaskStoreSerializer serializer() {
@@ -80,7 +85,7 @@ public final class JdbcAsyncTaskStoreConfig {
     public static final class Builder {
         private final DataSource dataSource;
         private String tablePrefix = "af_async_";
-        private String binaryColumnType = "BLOB";
+        private String binaryColumnType;
         private AsyncTaskStoreSerializer serializer = new FastjsonAsyncTaskStoreSerializer();
 
         private Builder(DataSource dataSource) {

@@ -39,13 +39,14 @@ public final class JdbcAsyncTaskStoreSchema {
      */
     public void createIfNotExists() {
         String table = config.getTablePrefix() + "tasks";
-        // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
-        String create = "CREATE TABLE IF NOT EXISTS " + table + " (task_id VARCHAR(191) PRIMARY KEY,"
-            + "version BIGINT NOT NULL,status VARCHAR(32) NOT NULL,priority INTEGER NOT NULL,"
-            + "scheduled_submit_at BIGINT NOT NULL,next_query_at BIGINT NOT NULL,created_at BIGINT NOT NULL,"
-            + "lease_owner VARCHAR(191),lease_id VARCHAR(191),lease_until BIGINT NOT NULL,"
-            + "cancellation_requested BOOLEAN NOT NULL,payload " + config.getBinaryColumnType() + " NOT NULL)";
         try (Connection connection = config.getDataSource().getConnection(); Statement statement = connection.createStatement()) {
+            JdbcAsyncTaskDialect dialect = JdbcAsyncTaskDialect.from(connection.getMetaData().getDatabaseProductName());
+            // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
+            String create = "CREATE TABLE IF NOT EXISTS " + table + " (task_id VARCHAR(191) PRIMARY KEY,"
+                + "version BIGINT NOT NULL,status VARCHAR(32) NOT NULL,priority INTEGER NOT NULL,"
+                + "scheduled_submit_at BIGINT NOT NULL,next_query_at BIGINT NOT NULL,created_at BIGINT NOT NULL,"
+                + "lease_owner VARCHAR(191),lease_id VARCHAR(191),lease_until BIGINT NOT NULL,"
+                + "cancellation_requested BOOLEAN NOT NULL,payload " + config.binaryColumnType(dialect) + " NOT NULL)";
             statement.execute(create);
             createIndex(connection, statement, config.getTablePrefix() + "submit_idx", table,
                 "status,scheduled_submit_at,priority,lease_until");

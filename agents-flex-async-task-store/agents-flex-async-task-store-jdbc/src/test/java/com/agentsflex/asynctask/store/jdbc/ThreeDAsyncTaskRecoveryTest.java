@@ -30,7 +30,7 @@ import com.agentsflex.core.model.threed.ThreeDModel;
 import com.agentsflex.core.model.threed.ThreeDResponse;
 import com.agentsflex.core.model.threed.ThreeDTaskStatus;
 import com.alibaba.fastjson2.JSON;
-import org.h2.jdbcx.JdbcDataSource;
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -40,19 +40,24 @@ import java.util.Map;
 
 import static org.junit.Assert.*;
 
-/** 通过独立的文件数据库验证 3D 任务在入队、受理和完成之后的持久化恢复。 */
+/** 通过独立的任务表验证 3D 任务在入队、受理和完成之后的持久化恢复。 */
 public class ThreeDAsyncTaskRecoveryTest {
-    /** 每个测试拥有独立的 H2 文件，测试结束时自动删除。 */
+    /** 默认使用独立的 H2 文件，测试结束时自动删除。 */
     @Rule
     public final TemporaryFolder folder = new TemporaryFolder();
 
-    /** 每次重新连接同一个文件，使用默认 JSONB 序列化器，不依赖之前的内存对象。 */
+    private JdbcTestDatabase database;
+
     private JdbcAsyncTaskStore openStore() {
-        JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:file:" + folder.getRoot().getAbsolutePath() + "/tasks");
-        JdbcAsyncTaskStoreConfig config = JdbcAsyncTaskStoreConfig.builder(dataSource).build();
-        config.schema().createIfNotExists();
-        return config.store();
+        if (database == null) {
+            database = new JdbcTestDatabase("jdbc:h2:file:" + folder.getRoot().getAbsolutePath() + "/tasks");
+        }
+        return database.openStore();
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        if (database != null) database.close();
     }
 
     /** 模拟两个独立进程，查询进程不允许再次执行计费提交。 */

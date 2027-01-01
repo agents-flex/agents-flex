@@ -39,14 +39,19 @@ import javax.sql.DataSource;
 JdbcAsyncTaskStoreConfig storeConfig =
     JdbcAsyncTaskStoreConfig.builder(dataSource)
         .tablePrefix("af_async_")
-        .binaryColumnType("BLOB")
         .build();
 
 storeConfig.schema().createIfNotExists();
 AsyncTaskStore store = storeConfig.store();
 ```
 
-默认创建 `af_async_tasks`，并为待提交任务和待查询任务创建索引。`binaryColumnType` 应按数据库选择，例如 PostgreSQL 通常使用 `BYTEA`。生产环境建议由 Flyway、Liquibase 等迁移工具管理相同结构，而不是让应用账号持有 DDL 权限。
+默认创建 `af_async_tasks`，并为待提交任务和待查询任务创建索引。MySQL 新表的 `payload` 默认使用 `LONGBLOB`。显式配置的 `binaryColumnType` 优先，PostgreSQL 需指定 `BYTEA`。
+
+`createIfNotExists()` 不会更改已有列。使用旧版 MySQL 表的应用如需保存超过 65,535 字节的快照，可通过 Flyway、Liquibase 等工具执行以下迁移。自定义表前缀时请替换表名。
+
+```sql
+ALTER TABLE af_async_tasks MODIFY COLUMN payload LONGBLOB NOT NULL;
+```
 
 ## Redis Store
 

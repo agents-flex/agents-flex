@@ -56,10 +56,7 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
     }
 
     static String databaseTimeQuery(String databaseProductName) {
-        return databaseProductName != null
-            && databaseProductName.toLowerCase(Locale.ROOT).contains("oracle")
-            ? "SELECT CURRENT_TIMESTAMP FROM DUAL"
-            : "SELECT CURRENT_TIMESTAMP";
+        return JdbcAsyncTaskDialect.from(databaseProductName).timeQuery;
     }
 
     @Override
