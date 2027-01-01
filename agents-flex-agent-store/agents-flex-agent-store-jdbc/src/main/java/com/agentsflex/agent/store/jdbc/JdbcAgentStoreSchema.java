@@ -1,5 +1,6 @@
 package com.agentsflex.agent.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -17,7 +18,8 @@ public final class JdbcAgentStoreSchema extends JdbcAgentStoreSupport {
      */
     public void initialize() {
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
-            String binary = config.getBinaryColumnType();
+            JdbcStoreDialect dialect = JdbcStoreDialect.from(connection.getMetaData().getDatabaseProductName());
+            String binary = config.binaryColumnType(dialect);
             statement.execute("CREATE TABLE IF NOT EXISTS " + table("turns") + " ("
                 + "turn_id VARCHAR(191) PRIMARY KEY, version BIGINT NOT NULL, status VARCHAR(64) NOT NULL, "
                 + "next_runnable_at BIGINT NOT NULL, "

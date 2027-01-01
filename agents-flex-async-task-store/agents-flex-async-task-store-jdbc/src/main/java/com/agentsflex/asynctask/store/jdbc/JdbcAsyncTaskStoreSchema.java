@@ -15,6 +15,7 @@
  */
 package com.agentsflex.asynctask.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -41,9 +42,9 @@ public final class JdbcAsyncTaskStoreSchema {
     public void createIfNotExists() {
         String table = config.getTablePrefix() + "tasks";
         try (Connection connection = config.getDataSource().getConnection(); Statement statement = connection.createStatement()) {
-            JdbcAsyncTaskDialect dialect = JdbcAsyncTaskDialect.from(connection.getMetaData().getDatabaseProductName());
+            JdbcStoreDialect dialect = JdbcStoreDialect.from(connection.getMetaData().getDatabaseProductName());
             // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
-            boolean oracle = dialect == JdbcAsyncTaskDialect.ORACLE;
+            boolean oracle = dialect == JdbcStoreDialect.ORACLE;
             String number = oracle ? "NUMBER(19)" : "BIGINT";
             String varchar = oracle ? "VARCHAR2" : "VARCHAR";
             String create = "CREATE TABLE " + (oracle ? "" : "IF NOT EXISTS ") + table
@@ -51,7 +52,7 @@ public final class JdbcAsyncTaskStoreSchema {
                 + "status " + varchar + "(32) NOT NULL,priority INTEGER NOT NULL,"
                 + "scheduled_submit_at " + number + " NOT NULL,next_query_at " + number + " NOT NULL,"
                 + "created_at " + number + " NOT NULL,lease_owner " + varchar + "(191),lease_id " + varchar + "(191),"
-                + "lease_until " + number + " NOT NULL,cancellation_requested " + dialect.flagType + " NOT NULL,"
+                + "lease_until " + number + " NOT NULL,cancellation_requested " + dialect.getFlagType() + " NOT NULL,"
                 + "payload " + config.binaryColumnType(dialect) + " NOT NULL)";
             if (!oracle || !oracleTableExists(connection, table)) {
                 try {

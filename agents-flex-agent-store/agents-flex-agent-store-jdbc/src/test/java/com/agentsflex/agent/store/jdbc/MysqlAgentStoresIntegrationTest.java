@@ -70,6 +70,7 @@ public class MysqlAgentStoresIntegrationTest {
         if (dataSource == null || tablePrefix == null) return;
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "compression_states");
+            statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "context_usage_states");
             statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "turns");
         }
     }

@@ -1,5 +1,6 @@
 package com.agentsflex.agent.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import com.agentsflex.agent.AgentExecutionPolicy;
 import com.agentsflex.agent.compression.AgentContextCompressionState;
 import com.agentsflex.agent.compression.AgentContextCompressionStateStore;
@@ -21,7 +22,6 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
@@ -91,15 +91,38 @@ public class JdbcAgentStoresContractTest {
     }
 
     @Test
-    public void shouldUseOracleCompatibleDatabaseTimeQuery() {
-        assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
-            JdbcAgentTurnStore.databaseTimeQuery("Oracle"));
-        assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
-            JdbcAgentTurnStore.databaseTimeQuery("Oracle Database 23ai"));
-        assertEquals("SELECT CURRENT_TIMESTAMP",
-            JdbcAgentTurnStore.databaseTimeQuery("MySQL"));
-        assertEquals("SELECT CURRENT_TIMESTAMP",
-            JdbcAgentTurnStore.databaseTimeQuery("H2"));
+    public void shouldReadDatabaseClockInEpochMillis() {
+        long before = System.currentTimeMillis();
+        long now = config.turnStore().currentTimeMillis();
+        assertTrue("Database clock differs by more than 30 seconds: " + now,
+            now >= before - 30000 && now <= System.currentTimeMillis() + 30000);
+    }
+
+    @Test
+    public void shouldRoundTripLargeTurnAndCompressionSnapshots() {
+        String text = String.join("", Collections.nCopies(102400, "x"));
+        JdbcAgentTurnStore turns = config.turnStore();
+        AgentTurnSnapshot source = snapshot("large", AgentTurnStatus.READY);
+        for (int i = 0; i < 2; i++) {
+            String value = text + i;
+            source = source.withState(source.getState().toBuilder()
+                .metadata(Collections.<String, Object>singletonMap("key", value)).build());
+            source = turns.save(source, i - 1);
+            assertEquals(value, turns.load("large").getState().getMetadata().get("key"));
+
+            AgentContextCompressionStateStore compression = config.compressionStateStore();
+            AgentContextCompressionState state = new AgentContextCompressionState(i + 1,
+                Collections.singletonList(new AiMessage(value)), "message");
+            assertTrue(compression.save("large", state, i));
+            assertEquals(value, compression.load("large").getSummaryMessages().get(0).getTextContent());
+        }
+    }
+
+    @Test
+    public void shouldRespectExplicitBinaryType() {
+        JdbcAgentStoreConfig custom = JdbcAgentStoreConfig.builder(dataSource).binaryColumnType("BLOB").build();
+        assertEquals("BLOB", custom.binaryColumnType(JdbcStoreDialect.MYSQL));
+        assertEquals("LONGBLOB", config.binaryColumnType(JdbcStoreDialect.MYSQL));
     }
 
     @Test

@@ -15,6 +15,7 @@
  */
 package com.agentsflex.asynctask.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import com.agentsflex.asynctask.store.AsyncTaskStoreSerializer;
 import com.agentsflex.asynctask.store.FastjsonAsyncTaskStoreSerializer;
 
@@ -54,11 +55,11 @@ public final class JdbcAsyncTaskStoreConfig {
 
     /** 返回显式设置的列类型或通用默认值。自动建表时按实际数据库选择默认类型。 */
     public String getBinaryColumnType() {
-        return binaryColumnType(JdbcAsyncTaskDialect.STANDARD);
+        return binaryColumnType(JdbcStoreDialect.STANDARD);
     }
 
-    String binaryColumnType(JdbcAsyncTaskDialect dialect) {
-        return binaryColumnType == null ? dialect.binaryType : binaryColumnType;
+    String binaryColumnType(JdbcStoreDialect dialect) {
+        return binaryColumnType == null ? dialect.getBinaryType() : binaryColumnType;
     }
 
     AsyncTaskStoreSerializer serializer() {

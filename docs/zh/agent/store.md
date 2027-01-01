@@ -89,7 +89,6 @@ Store 模块的版本应与 `agents-flex-agent` 保持一致。JDBC 方式还需
 JdbcAgentStoreConfig storeConfig =
     JdbcAgentStoreConfig.builder(dataSource)
         .tablePrefix("af_agent_")
-        .binaryColumnType("BLOB")
         .build();
 
 storeConfig.schema().initialize();
@@ -103,10 +102,10 @@ AgentTurnStore turnStore =
 | `builder(dataSource)` | 使用应用已有的数据库连接池 |
 | `tablePrefix(...)` | 设置表名前缀，默认值为 `af_agent_` |
 | `binaryColumnType(...)` | 设置当前数据库保存二进制内容使用的列类型 |
-| `schema().initialize()` | 创建 Store 所需的表和索引 |
+| `schema().initialize()` | 创建任务、压缩状态和用量状态三张表及其主键 |
 | `turnStore()` | 获得可以配置到 Runner 的 `AgentTurnStore` |
 
-`BLOB` 适用于 MySQL 等数据库；PostgreSQL 通常使用 `BYTEA`。应根据实际数据库选择列类型。
+建表时自动选择二进制列类型，显式指定的 `binaryColumnType` 优先。MySQL 新表默认使用 `LONGBLOB`，支持大于 65,535 字节的快照。MySQL 时钟直接返回 Unix 毫秒数，不依赖应用与数据库使用相同的时区。
 
 `schema().initialize()` 可以重复调用，适合本地开发和测试。生产环境通常应将相同的建表语句纳入 Flyway、
 Liquibase 等数据库迁移流程，避免多个应用实例在启动时同时修改表结构。
@@ -352,6 +351,14 @@ Store 只能保证 Agent 任务进度自身的原子更新，不能自动与订�
 
 初始化器只创建当前版本的表结构，不检测或迁移旧版 JDBC 表。已有系统升级时，应使用 Flyway、
 Liquibase 等数据库迁移工具将表结构更新到当前版本。
+
+已有 MySQL 表若使用 `BLOB`，请在备份并评估迁移影响后按需扩容。使用自定义表前缀时请替换表名。
+
+```sql
+ALTER TABLE af_agent_turns MODIFY COLUMN payload LONGBLOB NOT NULL;
+ALTER TABLE af_agent_compression_states MODIFY COLUMN payload LONGBLOB NOT NULL;
+ALTER TABLE af_agent_context_usage_states MODIFY COLUMN payload LONGBLOB NOT NULL;
+```
 
 升级 Agents-Flex 前，应在测试环境验证现有任务数据可以被新版本读取。不要在没有确认兼容性的情况下，
 让不同框架版本的 Runner 同时读写同一批 Store 数据。

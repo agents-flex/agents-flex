@@ -15,6 +15,7 @@
  */
 package com.agentsflex.asynctask.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import com.agentsflex.asynctask.*;
 import com.agentsflex.asynctask.policy.*;
 import com.agentsflex.asynctask.store.*;
@@ -43,20 +44,11 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public long currentTimeMillis() {
-        try (Connection c = connection()) {
-            try (PreparedStatement s = c.prepareStatement(
-                databaseTimeQuery(c.getMetaData().getDatabaseProductName()));
-                 ResultSet r = s.executeQuery()) {
-                if (!r.next()) throw new IllegalStateException("Database did not return current time");
-                return r.getTimestamp(1).getTime();
-            }
-        } catch (SQLException e) {
-            throw failure("read database time", e);
+        try (Connection connection = connection()) {
+            return JdbcStoreDialect.currentTimeMillis(connection);
+        } catch (SQLException error) {
+            throw failure("read database time", error);
         }
-    }
-
-    static String databaseTimeQuery(String databaseProductName) {
-        return JdbcAsyncTaskDialect.from(databaseProductName).timeQuery;
     }
 
     @Override

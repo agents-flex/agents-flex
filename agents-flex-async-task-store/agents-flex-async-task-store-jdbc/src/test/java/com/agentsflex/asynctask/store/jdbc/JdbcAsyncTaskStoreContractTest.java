@@ -15,6 +15,7 @@
  */
 package com.agentsflex.asynctask.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import com.agentsflex.asynctask.*;
 import com.agentsflex.asynctask.policy.*;
 import com.agentsflex.asynctask.store.*;
@@ -38,22 +39,22 @@ public class JdbcAsyncTaskStoreContractTest {
     @Test
     public void shouldUseDatabaseTimeQuery() {
         assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
-            JdbcAsyncTaskStore.databaseTimeQuery("Oracle"));
+            JdbcStoreDialect.from("Oracle").getTimeQuery());
         assertEquals("SELECT CURRENT_TIMESTAMP FROM DUAL",
-            JdbcAsyncTaskStore.databaseTimeQuery("Oracle Database 23ai"));
-        assertEquals("SELECT CURRENT_TIMESTAMP(3)",
-            JdbcAsyncTaskStore.databaseTimeQuery("MySQL"));
+            JdbcStoreDialect.from("Oracle Database 23ai").getTimeQuery());
+        assertEquals("SELECT UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3)) * 1000",
+            JdbcStoreDialect.from("MySQL").getTimeQuery());
         assertEquals("SELECT CURRENT_TIMESTAMP",
-            JdbcAsyncTaskStore.databaseTimeQuery("H2"));
+            JdbcStoreDialect.from("H2").getTimeQuery());
     }
 
     @Test
     public void shouldChooseColumnTypesFromJdbcProductNames() {
-        assertEquals("BIT", JdbcAsyncTaskDialect.from("DM DBMS").flagType);
-        assertEquals("NUMBER(1)", JdbcAsyncTaskDialect.from("Oracle").flagType);
-        assertEquals("BYTEA", JdbcAsyncTaskDialect.from("PostgreSQL").binaryType);
-        assertEquals("LONGBLOB", JdbcAsyncTaskDialect.from("MySQL").binaryType);
-        assertEquals("BLOB", JdbcAsyncTaskDialect.from("H2").binaryType);
+        assertEquals("BIT", JdbcStoreDialect.from("DM DBMS").getFlagType());
+        assertEquals("NUMBER(1)", JdbcStoreDialect.from("Oracle").getFlagType());
+        assertEquals("BYTEA", JdbcStoreDialect.from("PostgreSQL").getBinaryType());
+        assertEquals("LONGBLOB", JdbcStoreDialect.from("MySQL").getBinaryType());
+        assertEquals("BLOB", JdbcStoreDialect.from("H2").getBinaryType());
     }
 
     private JdbcAsyncTaskStore store;
@@ -73,8 +74,10 @@ public class JdbcAsyncTaskStoreContractTest {
 
     @Test
     public void shouldUseDatabaseClockAndPreserveLongTimestamps() {
+        long before = System.currentTimeMillis();
         long now = store.currentTimeMillis();
-        assertTrue(now > Integer.MAX_VALUE);
+        assertTrue("Database clock differs by more than 30 seconds: " + now,
+            now >= before - 30000 && now <= System.currentTimeMillis() + 30000);
         AsyncTask task = task("clock", AsyncTaskStatus.RUNNING, now, now);
         store.create(task);
         assertTrue(store.claimDueTasks("worker", now - 1, 60000, 1).isEmpty());

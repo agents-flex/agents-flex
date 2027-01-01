@@ -1,5 +1,6 @@
 package com.agentsflex.agent.store.jdbc;
 
+import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
 import com.agentsflex.agent.store.AgentStoreSerializer;
 import com.agentsflex.agent.store.FastjsonAgentStoreSerializer;
 import com.agentsflex.agent.compression.AgentContextCompressionStateStore;
@@ -36,8 +37,13 @@ public final class JdbcAgentStoreConfig {
         return tablePrefix;
     }
 
+    /** 显式配置的列类型或通用默认值。建表时按连接的数据库产品选择默认类型。 */
     public String getBinaryColumnType() {
-        return binaryColumnType;
+        return binaryColumnType(JdbcStoreDialect.STANDARD);
+    }
+
+    String binaryColumnType(JdbcStoreDialect dialect) {
+        return binaryColumnType == null ? dialect.getBinaryType() : binaryColumnType;
     }
 
     AgentStoreSerializer getSerializer() {
@@ -69,7 +75,7 @@ public final class JdbcAgentStoreConfig {
     public static final class Builder {
         private final DataSource dataSource;
         private String tablePrefix = "af_agent_";
-        private String binaryColumnType = "BLOB";
+        private String binaryColumnType;
         private AgentStoreSerializer serializer = new FastjsonAgentStoreSerializer();
 
         private Builder(DataSource dataSource) {
