@@ -85,7 +85,10 @@ public final class JdbcAsyncTaskStoreSchema {
     private void createIndex(Connection connection, Statement statement, String name,
                              String table, String columns) throws SQLException {
         DatabaseMetaData metadata = connection.getMetaData();
-        String actualTable = metadata.storesUpperCaseIdentifiers() ? table.toUpperCase(Locale.ROOT) : table;
+        // PostgreSQL 将未加引号的表名转为小写，Oracle 和 H2 则转为大写。
+        String actualTable = table;
+        if (metadata.storesUpperCaseIdentifiers()) actualTable = table.toUpperCase(Locale.ROOT);
+        else if (metadata.storesLowerCaseIdentifiers()) actualTable = table.toLowerCase(Locale.ROOT);
         if (hasIndex(connection, actualTable, name)) return;
         try {
             statement.execute("CREATE INDEX " + name + " ON " + table + " (" + columns + ")");

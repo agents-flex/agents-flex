@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /** 每个测试独占随机表。未指定外部 JDBC URL 时保留原有 H2 测试。 */
 final class JdbcTestDatabase implements AutoCloseable {
-    private final String prefix = "af_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16) + "_";
+    private final String prefix = "Af_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16) + "_";
     private final DataSource source;
     private boolean initialized;
 

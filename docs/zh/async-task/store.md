@@ -45,7 +45,16 @@ storeConfig.schema().createIfNotExists();
 AsyncTaskStore store = storeConfig.store();
 ```
 
-默认创建 `af_async_tasks`，并为待提交任务和待查询任务创建索引。MySQL 新表的 `payload` 默认使用 `LONGBLOB`。Oracle 新表使用 `BLOB` 存储快照、`NUMBER(19)` 存储版本和时间戳、`NUMBER(1)` 存储取消标记。显式配置的 `binaryColumnType` 优先，PostgreSQL 需指定 `BYTEA`。
+默认创建 `af_async_tasks`，并为待提交任务和待查询任务创建索引。建表时根据 JDBC 元数据自动选择 `payload` 的列类型，显式配置的 `binaryColumnType` 优先。
+
+| 数据库 | 默认快照列类型 |
+| --- | --- |
+| MySQL | `LONGBLOB` |
+| Oracle | `BLOB` |
+| PostgreSQL | `BYTEA` |
+| H2 | `BLOB` |
+
+Oracle 使用 `NUMBER(19)` 存储版本和毫秒时间戳，使用 `NUMBER(1)` 存储取消标记。
 
 `createIfNotExists()` 不会更改已有列。使用旧版 MySQL 表的应用如需保存超过 65,535 字节的快照，可通过 Flyway、Liquibase 等工具执行以下迁移。自定义表前缀时请替换表名。
 

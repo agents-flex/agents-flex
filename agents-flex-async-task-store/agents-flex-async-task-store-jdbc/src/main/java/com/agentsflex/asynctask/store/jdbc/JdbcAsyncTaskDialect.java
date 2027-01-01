@@ -21,6 +21,7 @@ import java.util.Locale;
 enum JdbcAsyncTaskDialect {
     STANDARD("BLOB", "SELECT CURRENT_TIMESTAMP"),
     MYSQL("LONGBLOB", "SELECT CURRENT_TIMESTAMP(3)"),
+    POSTGRESQL("BYTEA", "SELECT CURRENT_TIMESTAMP"),
     ORACLE("BLOB", "SELECT CURRENT_TIMESTAMP FROM DUAL");
 
     final String binaryType;
@@ -34,6 +35,7 @@ enum JdbcAsyncTaskDialect {
     static JdbcAsyncTaskDialect from(String productName) {
         String name = productName == null ? "" : productName.toLowerCase(Locale.ROOT);
         if (name.contains("mysql")) return MYSQL;
+        if (name.contains("postgresql")) return POSTGRESQL;
         if (name.contains("oracle")) return ORACLE;
         return STANDARD;
     }
