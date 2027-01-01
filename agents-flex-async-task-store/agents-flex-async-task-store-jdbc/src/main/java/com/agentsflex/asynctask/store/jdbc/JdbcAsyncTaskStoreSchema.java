@@ -20,6 +20,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Locale;
 
 /**
  * 创建 JDBC Store 所需的任务表与调度索引。
@@ -42,12 +43,25 @@ public final class JdbcAsyncTaskStoreSchema {
         try (Connection connection = config.getDataSource().getConnection(); Statement statement = connection.createStatement()) {
             JdbcAsyncTaskDialect dialect = JdbcAsyncTaskDialect.from(connection.getMetaData().getDatabaseProductName());
             // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
-            String create = "CREATE TABLE IF NOT EXISTS " + table + " (task_id VARCHAR(191) PRIMARY KEY,"
-                + "version BIGINT NOT NULL,status VARCHAR(32) NOT NULL,priority INTEGER NOT NULL,"
-                + "scheduled_submit_at BIGINT NOT NULL,next_query_at BIGINT NOT NULL,created_at BIGINT NOT NULL,"
-                + "lease_owner VARCHAR(191),lease_id VARCHAR(191),lease_until BIGINT NOT NULL,"
-                + "cancellation_requested BOOLEAN NOT NULL,payload " + config.binaryColumnType(dialect) + " NOT NULL)";
-            statement.execute(create);
+            boolean oracle = dialect == JdbcAsyncTaskDialect.ORACLE;
+            String number = oracle ? "NUMBER(19)" : "BIGINT";
+            String flag = oracle ? "NUMBER(1)" : "BOOLEAN";
+            String varchar = oracle ? "VARCHAR2" : "VARCHAR";
+            String create = "CREATE TABLE " + (oracle ? "" : "IF NOT EXISTS ") + table
+                + " (task_id " + varchar + "(191) PRIMARY KEY,version " + number + " NOT NULL,"
+                + "status " + varchar + "(32) NOT NULL,priority INTEGER NOT NULL,"
+                + "scheduled_submit_at " + number + " NOT NULL,next_query_at " + number + " NOT NULL,"
+                + "created_at " + number + " NOT NULL,lease_owner " + varchar + "(191),lease_id " + varchar + "(191),"
+                + "lease_until " + number + " NOT NULL,cancellation_requested " + flag + " NOT NULL,"
+                + "payload " + config.binaryColumnType(dialect) + " NOT NULL)";
+            if (!oracle || !oracleTableExists(connection, table)) {
+                try {
+                    statement.execute(create);
+                } catch (SQLException e) {
+                    // 同时启动的另一个实例可能已建表。仅在确认同名表存在时忽略 ORA-00955。
+                    if (!oracle || e.getErrorCode() != 955 || !oracleTableExists(connection, table)) throw e;
+                }
+            }
             createIndex(connection, statement, config.getTablePrefix() + "submit_idx", table,
                 "status,scheduled_submit_at,priority,lease_until");
             createIndex(connection, statement, config.getTablePrefix() + "query_idx", table,
@@ -57,15 +71,32 @@ public final class JdbcAsyncTaskStoreSchema {
         }
     }
 
+    private boolean oracleTableExists(Connection connection, String table) throws SQLException {
+        String name = table.toUpperCase(Locale.ROOT);
+        try (ResultSet tables = connection.getMetaData().getTables(null, connection.getSchema(), name, new String[]{"TABLE"})) {
+            // getTables 的表名参数是匹配模式，前缀中的下划线会匹配任意单字符。
+            while (tables.next()) {
+                if (name.equals(tables.getString("TABLE_NAME"))) return true;
+            }
+            return false;
+        }
+    }
+
     private void createIndex(Connection connection, Statement statement, String name,
                              String table, String columns) throws SQLException {
         DatabaseMetaData metadata = connection.getMetaData();
-        if (hasIndex(metadata, table, name) || hasIndex(metadata, table.toUpperCase(), name)) return;
-        statement.execute("CREATE INDEX " + name + " ON " + table + " (" + columns + ")");
+        String actualTable = metadata.storesUpperCaseIdentifiers() ? table.toUpperCase(Locale.ROOT) : table;
+        if (hasIndex(connection, actualTable, name)) return;
+        try {
+            statement.execute("CREATE INDEX " + name + " ON " + table + " (" + columns + ")");
+        } catch (SQLException e) {
+            if (!hasIndex(connection, actualTable, name)) throw e;
+        }
     }
 
-    private boolean hasIndex(DatabaseMetaData metadata, String table, String name) throws SQLException {
-        try (ResultSet indexes = metadata.getIndexInfo(null, null, table, false, false)) {
+    private boolean hasIndex(Connection connection, String table, String name) throws SQLException {
+        try (ResultSet indexes = connection.getMetaData().getIndexInfo(
+            connection.getCatalog(), connection.getSchema(), table, false, true)) {
             while (indexes.next()) {
                 String existing = indexes.getString("INDEX_NAME");
                 if (existing != null && existing.equalsIgnoreCase(name)) return true;

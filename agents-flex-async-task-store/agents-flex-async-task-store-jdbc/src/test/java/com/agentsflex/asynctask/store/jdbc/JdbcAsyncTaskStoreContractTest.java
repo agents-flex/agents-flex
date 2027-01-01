@@ -63,6 +63,17 @@ public class JdbcAsyncTaskStoreContractTest {
     }
 
     @Test
+    public void shouldUseDatabaseClockAndPreserveLongTimestamps() {
+        long now = store.currentTimeMillis();
+        assertTrue(now > Integer.MAX_VALUE);
+        AsyncTask task = task("clock", AsyncTaskStatus.RUNNING, now, now);
+        store.create(task);
+        assertTrue(store.claimDueTasks("worker", now - 1, 60000, 1).isEmpty());
+        AsyncTask claimed = store.claimDueTasks("worker", now, 60000, 1).get(0);
+        assertEquals(now + 60000, store.load(claimed.getId()).getLeaseUntil());
+    }
+
+    @Test
     public void shouldRoundTripLargeSnapshotsOnCreateAndUpdate() {
         String text = String.join("", Collections.nCopies(102400, "x"));
         AsyncTask source = task("large", AsyncTaskStatus.SUBMITTED, 10, 100);

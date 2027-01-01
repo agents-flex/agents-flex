@@ -101,11 +101,11 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
         stored.setCancellationRequested(current.isCancellationRequested() || task.isCancellationRequested());
         stored.setVersion(expectedVersion + 1);
         String sql = "UPDATE " + table + " SET version=?,status=?,priority=?,scheduled_submit_at=?,next_query_at=?,created_at=?,lease_owner=?,lease_id=?,lease_until=?,"
-            + "cancellation_requested=CASE WHEN cancellation_requested=TRUE THEN TRUE ELSE ? END,payload=? WHERE task_id=? AND version=?";
+            + "cancellation_requested=CASE WHEN cancellation_requested=? THEN cancellation_requested ELSE ? END,payload=? WHERE task_id=? AND version=?";
         try (Connection c = connection(); PreparedStatement s = c.prepareStatement(sql)) {
             bindUpdate(s, stored);
-            s.setString(12, task.getId());
-            s.setLong(13, expectedVersion);
+            s.setString(13, task.getId());
+            s.setLong(14, expectedVersion);
             if (s.executeUpdate() != 1) throw conflict(task.getId(), expectedVersion);
             return load(task.getId());
         } catch (SQLException e) {
@@ -237,14 +237,16 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public boolean requestCancellation(String taskId) {
-        String sql = "UPDATE " + table + " SET cancellation_requested=TRUE,version=version+1 WHERE task_id=? AND cancellation_requested=FALSE AND status NOT IN (?,?,?,?,?)";
+        String sql = "UPDATE " + table + " SET cancellation_requested=?,version=version+1 WHERE task_id=? AND cancellation_requested=? AND status NOT IN (?,?,?,?,?)";
         try (Connection c = connection(); PreparedStatement s = c.prepareStatement(sql)) {
-            s.setString(1, taskId);
-            s.setString(2, AsyncTaskStatus.SUCCEEDED.name());
-            s.setString(3, AsyncTaskStatus.FAILED.name());
-            s.setString(4, AsyncTaskStatus.CANCELED.name());
-            s.setString(5, AsyncTaskStatus.TRACKING_TIMED_OUT.name());
-            s.setString(6, AsyncTaskStatus.SUBMIT_UNKNOWN.name());
+            s.setBoolean(1, true);
+            s.setString(2, taskId);
+            s.setBoolean(3, false);
+            s.setString(4, AsyncTaskStatus.SUCCEEDED.name());
+            s.setString(5, AsyncTaskStatus.FAILED.name());
+            s.setString(6, AsyncTaskStatus.CANCELED.name());
+            s.setString(7, AsyncTaskStatus.TRACKING_TIMED_OUT.name());
+            s.setString(8, AsyncTaskStatus.SUBMIT_UNKNOWN.name());
             return s.executeUpdate() == 1;
         } catch (SQLException e) {
             throw failure("request async task cancellation", e);
@@ -353,8 +355,9 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
         s.setString(7, t.getLeaseOwner());
         s.setString(8, t.getLeaseId());
         s.setLong(9, t.getLeaseUntil());
-        s.setBoolean(10, t.isCancellationRequested());
-        s.setBytes(11, serialize(t));
+        s.setBoolean(10, true);
+        s.setBoolean(11, t.isCancellationRequested());
+        s.setBytes(12, serialize(t));
     }
 
     private byte[] serialize(AsyncTask t) {
