@@ -71,7 +71,9 @@ public enum JdbcStoreDialect {
         return STANDARD;
     }
 
-    /** 从同一连接读取数据库时钟。MySQL 直接返回纪元毫秒，避免驱动按 JVM 默认时区解读时间。 */
+    /**
+     * 从同一连接读取数据库时钟。MySQL 直接返回纪元毫秒，避免驱动按 JVM 默认时区解读时间。
+     */
     public static long currentTimeMillis(Connection connection) throws SQLException {
         JdbcStoreDialect dialect = from(connection.getMetaData().getDatabaseProductName());
         try (PreparedStatement statement = connection.prepareStatement(dialect.timeQuery);
@@ -81,7 +83,9 @@ public enum JdbcStoreDialect {
         }
     }
 
-    /** 使用 Store 已校验的表名和列定义建表，已有表不自动迁移。 */
+    /**
+     * 使用 Store 已校验的表名和列定义建表，已有表不自动迁移。
+     */
     public void createTableIfAbsent(Statement statement, String table, String columns) throws SQLException {
         String definition = table + " (" + columns + ")";
         if (this != ORACLE) {
