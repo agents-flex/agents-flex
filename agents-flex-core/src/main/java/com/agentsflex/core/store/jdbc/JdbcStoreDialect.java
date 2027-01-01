@@ -19,6 +19,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Locale;
 
 /**
@@ -49,6 +50,14 @@ public enum JdbcStoreDialect {
         return flagType;
     }
 
+    public String getLongType() {
+        return this == ORACLE ? "NUMBER(19)" : "BIGINT";
+    }
+
+    public String varchar(int length) {
+        return this == ORACLE ? "VARCHAR2(" + length + " CHAR)" : "VARCHAR(" + length + ")";
+    }
+
     public String getTimeQuery() {
         return timeQuery;
     }
@@ -69,6 +78,33 @@ public enum JdbcStoreDialect {
              ResultSet row = statement.executeQuery()) {
             if (!row.next()) throw new IllegalStateException("Database did not return current time");
             return dialect == MYSQL ? row.getLong(1) : row.getTimestamp(1).getTime();
+        }
+    }
+
+    /** 使用 Store 已校验的表名和列定义建表，已有表不自动迁移。 */
+    public void createTableIfAbsent(Statement statement, String table, String columns) throws SQLException {
+        String definition = table + " (" + columns + ")";
+        if (this != ORACLE) {
+            statement.execute("CREATE TABLE IF NOT EXISTS " + definition);
+            return;
+        }
+        Connection connection = statement.getConnection();
+        if (oracleTableExists(connection, table)) return;
+        try {
+            statement.execute("CREATE TABLE " + definition);
+        } catch (SQLException e) {
+            // 仅当并发初始化已创建同名表时忽略 ORA-00955。
+            if (e.getErrorCode() != 955 || !oracleTableExists(connection, table)) throw e;
+        }
+    }
+
+    private static boolean oracleTableExists(Connection connection, String table) throws SQLException {
+        String sql = "SELECT 1 FROM ALL_TABLES WHERE OWNER=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND TABLE_NAME=?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, table.toUpperCase(Locale.ROOT));
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
         }
     }
 }

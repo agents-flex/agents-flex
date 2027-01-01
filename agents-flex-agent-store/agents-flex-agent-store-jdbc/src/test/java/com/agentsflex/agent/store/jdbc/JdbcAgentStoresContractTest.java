@@ -75,6 +75,20 @@ public class JdbcAgentStoresContractTest {
     }
 
     @Test
+    public void shouldPreserveScheduledTurnOnRepeatedInitialization() {
+        JdbcAgentTurnStore turns = config.turnStore();
+        long scheduled = turns.currentTimeMillis() + 60000;
+        AgentTurnSnapshot source = snapshot("scheduled", AgentTurnStatus.READY);
+        AgentTurnSnapshot created = turns.save(source, -1);
+        turns.save(created.withState(created.getState().toBuilder().nextRunnableAt(scheduled).build()), 0);
+        config.schema().initialize();
+        AgentTurnState restored = config.turnStore().load("scheduled").getState();
+        assertEquals(1, restored.getVersion());
+        assertEquals(scheduled, restored.getNextRunnableAt());
+        assertEquals("value", restored.getMetadata().get("key"));
+    }
+
+    @Test
     public void shouldReportVersionConflictAfterDuplicateInsert() {
         JdbcAgentTurnStore store = config.turnStore();
         AgentTurnSnapshot saved = store.save(snapshot("duplicate", AgentTurnStatus.READY), -1);

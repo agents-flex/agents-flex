@@ -105,7 +105,16 @@ AgentTurnStore turnStore =
 | `schema().initialize()` | 创建任务、压缩状态和用量状态三张表及其主键 |
 | `turnStore()` | 获得可以配置到 Runner 的 `AgentTurnStore` |
 
-建表时自动选择二进制列类型，显式指定的 `binaryColumnType` 优先。PostgreSQL 新表自动使用 `BYTEA`。MySQL 新表默认使用 `LONGBLOB`，支持大于 65,535 字节的快照。MySQL 时钟直接返回 Unix 毫秒数，不依赖应用与数据库使用相同的时区。
+初始化时根据 JDBC 驱动报告的数据库产品名选择列类型。显式设置的 `binaryColumnType` 优先。
+
+| 数据库 | 快照列 | 版本号及毫秒时间戳 | 取消标记 |
+| --- | --- | --- | --- |
+| MySQL | `LONGBLOB` | `BIGINT` | `BOOLEAN` |
+| PostgreSQL | `BYTEA` | `BIGINT` | `BOOLEAN` |
+| Oracle | `BLOB` | `NUMBER(19)` | `NUMBER(1)` |
+| H2 | `BLOB` | `BIGINT` | `BOOLEAN` |
+
+MySQL 时钟直接返回 Unix 毫秒数，应用与数据库可以使用不同的时区。Oracle 会在当前 Schema 下检查表是否已存在，字符串列使用 `VARCHAR2` 并按字符计算长度。
 
 `schema().initialize()` 可以重复调用，适合本地开发和测试。生产环境通常应将相同的建表语句纳入 Flyway、
 Liquibase 等数据库迁移流程，避免多个应用实例在启动时同时修改表结构。
@@ -326,7 +335,7 @@ mvn -pl :agents-flex-agent-store-jdbc -am -Pjdbc-pg \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
-切换到 MySQL 时，省略 `-Pjdbc-pg` 并替换连接参数。原有的 MySQL 专项测试和 Redis 集成测试也可单独运行。
+切换数据库时需替换连接参数。MySQL 省略 `-Pjdbc-pg`，Oracle 改用 `-Pjdbc-oracle`。原有的 MySQL 专项测试和 Redis 集成测试也可单独运行。
 在 CI 或发布前，应打开 `required` 开关，让连接失败直接使构建失败：
 
 ```bash

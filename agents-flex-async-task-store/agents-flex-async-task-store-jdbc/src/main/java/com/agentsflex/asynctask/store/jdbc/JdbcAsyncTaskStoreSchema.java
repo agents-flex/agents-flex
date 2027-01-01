@@ -16,6 +16,7 @@
 package com.agentsflex.asynctask.store.jdbc;
 
 import com.agentsflex.core.store.jdbc.JdbcStoreDialect;
+
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -44,41 +45,21 @@ public final class JdbcAsyncTaskStoreSchema {
         try (Connection connection = config.getDataSource().getConnection(); Statement statement = connection.createStatement()) {
             JdbcStoreDialect dialect = JdbcStoreDialect.from(connection.getMetaData().getDatabaseProductName());
             // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
-            boolean oracle = dialect == JdbcStoreDialect.ORACLE;
-            String number = oracle ? "NUMBER(19)" : "BIGINT";
-            String varchar = oracle ? "VARCHAR2" : "VARCHAR";
-            String create = "CREATE TABLE " + (oracle ? "" : "IF NOT EXISTS ") + table
-                + " (task_id " + varchar + "(191) PRIMARY KEY,version " + number + " NOT NULL,"
-                + "status " + varchar + "(32) NOT NULL,priority INTEGER NOT NULL,"
+            String number = dialect.getLongType();
+            String id = dialect.varchar(191);
+            dialect.createTableIfAbsent(statement, table,
+                "task_id " + id + " PRIMARY KEY,version " + number + " NOT NULL,"
+                + "status " + dialect.varchar(32) + " NOT NULL,priority INTEGER NOT NULL,"
                 + "scheduled_submit_at " + number + " NOT NULL,next_query_at " + number + " NOT NULL,"
-                + "created_at " + number + " NOT NULL,lease_owner " + varchar + "(191),lease_id " + varchar + "(191),"
+                + "created_at " + number + " NOT NULL,lease_owner " + id + ",lease_id " + id + ","
                 + "lease_until " + number + " NOT NULL,cancellation_requested " + dialect.getFlagType() + " NOT NULL,"
-                + "payload " + config.binaryColumnType(dialect) + " NOT NULL)";
-            if (!oracle || !oracleTableExists(connection, table)) {
-                try {
-                    statement.execute(create);
-                } catch (SQLException e) {
-                    // 同时启动的另一个实例可能已建表。仅在确认同名表存在时忽略 ORA-00955。
-                    if (!oracle || e.getErrorCode() != 955 || !oracleTableExists(connection, table)) throw e;
-                }
-            }
+                + "payload " + config.binaryColumnType(dialect) + " NOT NULL");
             createIndex(connection, statement, config.getTablePrefix() + "submit_idx", table,
                 "status,scheduled_submit_at,priority,lease_until");
             createIndex(connection, statement, config.getTablePrefix() + "query_idx", table,
                 "status,next_query_at,lease_until");
         } catch (SQLException error) {
             throw new IllegalStateException("Failed to create async task schema", error);
-        }
-    }
-
-    private boolean oracleTableExists(Connection connection, String table) throws SQLException {
-        String name = table.toUpperCase(Locale.ROOT);
-        try (ResultSet tables = connection.getMetaData().getTables(null, connection.getSchema(), name, new String[]{"TABLE"})) {
-            // getTables 的表名参数是匹配模式，前缀中的下划线会匹配任意单字符。
-            while (tables.next()) {
-                if (name.equals(tables.getString("TABLE_NAME"))) return true;
-            }
-            return false;
         }
     }
 
