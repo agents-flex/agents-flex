@@ -34,7 +34,7 @@ Agents-Flex 是一套輕量級的 Java AI 應用程式開發框架。你可以�
 | `agents-flex-chat` | 串接相容於 OpenAI 的 API、Qwen、Ollama、DeepSeek、LiteLLM 與 llmman |
 | `agents-flex-embedding` | 串接 OpenAI、Ollama 與 Qwen 的嵌入模型 |
 | `agents-flex-image` | 串接 OpenAI、Gemini、Qwen、阿里雲、Gitee、千帆、SiliconFlow、Stability、騰訊雲與火山引擎的影像模型 |
-| `agents-flex-video` | 透過阿里雲百鍊、火山方舟和 loopling 非同步產生及編輯影片 |
+| `agents-flex-video` | 透過阿里雲百鍊、火山方舟、loopling 和 HaryAI 非同步產生及編輯影片 |
 | `agents-flex-3d` | 透過阿里雲百鍊 Tripo、火山方舟 Seed3D、Meshy 和騰訊 TokenHub 非同步產生 3D 模型 |
 | `agents-flex-audio` | 串接阿里雲、騰訊雲、火山引擎和 Telnyx 的語音辨識與語音合成服務 |
 | `agents-flex-ocr` | 串接百度智慧雲、Gitee AI 與 MinerU 的光學字元辨識服務 |

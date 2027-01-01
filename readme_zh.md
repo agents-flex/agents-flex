@@ -34,7 +34,7 @@ Agents-Flex 是一个面向 Java 生态的轻量级 AI 应用开发框架。它�
 | `agents-flex-chat` | 聊天模型适配：OpenAI 兼容接口、Qwen、Ollama、DeepSeek、LiteLLM |
 | `agents-flex-embedding` | Embedding 模型适配：OpenAI、Ollama、Qwen |
 | `agents-flex-image` | 图像模型适配：OpenAI、Gemini、阿里云、Gitee、Volcengine |
-| `agents-flex-video` | 异步视频生成与编辑模型适配：阿里云百炼、火山引擎方舟、loopling |
+| `agents-flex-video` | 异步视频生成与编辑模型适配：阿里云百炼、火山引擎方舟、loopling、HaryAI |
 | `agents-flex-3d` | 3D 模型异步生成适配：阿里云百炼 Tripo、火山方舟 Seed3D、Meshy、腾讯 TokenHub |
 | `agents-flex-audio` | 语音识别与语音合成：阿里云、腾讯云、火山引擎、Telnyx |
 | `agents-flex-ocr` | OCR 模型适配：百度智能云、Gitee AI、MinerU |

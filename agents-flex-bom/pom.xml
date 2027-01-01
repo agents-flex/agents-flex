@@ -160,6 +160,10 @@
             <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-video-loopling</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-video-haryai</artifactId>
+        </dependency>
         <!--video model end-->
 
         <!--3d model start-->

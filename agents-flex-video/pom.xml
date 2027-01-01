@@ -16,5 +16,6 @@
         <module>agents-flex-video-gitee</module>
         <module>agents-flex-video-volcengine</module>
         <module>agents-flex-video-loopling</module>
+        <module>agents-flex-video-haryai</module>
     </modules>
 </project>

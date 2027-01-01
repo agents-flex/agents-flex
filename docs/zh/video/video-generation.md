@@ -9,6 +9,7 @@ Agents-Flex 视频模块为不同云服务商的视频生成模型提供统一�
 - **阿里云百炼**：通义万相 Wan 和 HappyHorse 系列视频生成与编辑模型
 - **火山引擎方舟**：豆包 Seedance 系列视频生成模型
 - **loopling**：Seedance、HappyWan、Kling 等系列视频生成模型
+- **HaryAI**：Seedance 系列视频生成模型
 
 视频生成通常需要数十秒到数分钟，因此模块采用异步任务设计：先提交任务获得任务 ID，再查询任务状态，成功后获取视频地址。框架同时提供阻塞轮询方法，适用于脚本、离线任务和简单业务场景。
 
@@ -38,7 +39,8 @@ agents-flex-video
 ├── agents-flex-video-aliyun
 ├── agents-flex-video-gitee
 ├── agents-flex-video-volcengine
-└── agents-flex-video-loopling
+├── agents-flex-video-loopling
+└── agents-flex-video-haryai
 ```
 
 ### 核心类
@@ -259,5 +261,6 @@ if (response.isError()) {
 - [HappyHorse 视频生成](./happyhorse)
 - [火山引擎视频生成](./volcengine)
 - [loopling 视频生成](./loopling)
+- [HaryAI 视频生成](./haryai)
 
 </div>

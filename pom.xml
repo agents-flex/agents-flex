@@ -307,6 +307,11 @@
                 <artifactId>agents-flex-video-loopling</artifactId>
                 <version>${revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.agentsflex</groupId>
+                <artifactId>agents-flex-video-haryai</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <!--video model end-->
 
             <!--3d model start-->
