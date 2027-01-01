@@ -66,5 +66,16 @@
                 </dependency>
             </dependencies>
         </profile>
+        <profile>
+            <id>jdbc-dm</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.dameng</groupId>
+                    <artifactId>DmJdbcDriver8</artifactId>
+                    <version>8.1.4.125</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
     </profiles>
 </project>

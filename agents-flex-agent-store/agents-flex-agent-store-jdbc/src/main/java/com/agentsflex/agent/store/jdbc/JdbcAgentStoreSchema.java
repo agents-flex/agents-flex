@@ -22,13 +22,12 @@ public final class JdbcAgentStoreSchema extends JdbcAgentStoreSupport {
             JdbcStoreDialect dialect = JdbcStoreDialect.from(connection.getMetaData().getDatabaseProductName());
             String id = dialect.varchar(191);
             String number = dialect.getLongType();
-            String flag = dialect == JdbcStoreDialect.ORACLE ? dialect.getFlagType() : "BOOLEAN";
             String payload = "payload " + config.binaryColumnType(dialect) + " NOT NULL";
             String version = "version " + number + " NOT NULL";
             dialect.createTableIfAbsent(statement, table("turns"),
                 "turn_id " + id + " PRIMARY KEY, " + version + ", status " + dialect.varchar(64) + " NOT NULL, "
                 + "next_runnable_at " + number + " NOT NULL, "
-                + "cancellation_requested " + flag + " NOT NULL, " + payload);
+                + "cancellation_requested " + dialect.getFlagType() + " NOT NULL, " + payload);
             dialect.createTableIfAbsent(statement, table("compression_states"),
                 "conversation_id " + id + " PRIMARY KEY, " + version + ", " + payload);
             // Usage 按会话和模型作用域隔离，使用独立的版本列进行 CAS 更新。

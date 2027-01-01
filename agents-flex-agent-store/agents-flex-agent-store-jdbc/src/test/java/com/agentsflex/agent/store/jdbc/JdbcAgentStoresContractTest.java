@@ -126,6 +126,19 @@ public class JdbcAgentStoresContractTest {
     }
 
     @Test
+    public void shouldPersistCancellationFlagAndProtectTerminalTurns() {
+        JdbcAgentTurnStore store = config.turnStore();
+        AgentTurnSnapshot source = snapshot("cancelled", AgentTurnStatus.READY);
+        store.save(source.withState(source.getState().toBuilder().cancellationRequested(true).build()), -1);
+        assertTrue(store.load("cancelled").getState().isCancellationRequested());
+        assertFalse(store.requestCancellation("cancelled"));
+
+        store.save(snapshot("done", AgentTurnStatus.COMPLETED), -1);
+        assertFalse(store.requestCancellation("done"));
+        assertFalse(store.load("done").getState().isCancellationRequested());
+    }
+
+    @Test
     public void shouldReadDatabaseClockInEpochMillis() {
         long before = System.currentTimeMillis();
         long now = config.turnStore().currentTimeMillis();

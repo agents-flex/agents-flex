@@ -112,6 +112,7 @@ AgentTurnStore turnStore =
 | MySQL | `LONGBLOB` | `BIGINT` | `BOOLEAN` |
 | PostgreSQL | `BYTEA` | `BIGINT` | `BOOLEAN` |
 | Oracle | `BLOB` | `NUMBER(19)` | `NUMBER(1)` |
+| 达梦 DM8 | `BLOB` | `BIGINT` | `BIT` |
 | H2 | `BLOB` | `BIGINT` | `BOOLEAN` |
 
 MySQL 时钟直接返回 Unix 毫秒数，应用与数据库可以使用不同的时区。Oracle 会在当前 Schema 下检查表是否已存在，字符串列使用 `VARCHAR2` 并按字符计算长度。
@@ -335,7 +336,7 @@ mvn -pl :agents-flex-agent-store-jdbc -am -Pjdbc-pg \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
-切换数据库时需替换连接参数。MySQL 省略 `-Pjdbc-pg`，Oracle 改用 `-Pjdbc-oracle`。原有的 MySQL 专项测试和 Redis 集成测试也可单独运行。
+切换数据库时需替换连接参数。MySQL 省略 `-Pjdbc-pg`，Oracle 改用 `-Pjdbc-oracle`，达梦 DM8 改用 `-Pjdbc-dm`。原有的 MySQL 专项测试和 Redis 集成测试也可单独运行。
 在 CI 或发布前，应打开 `required` 开关，让连接失败直接使构建失败：
 
 ```bash
