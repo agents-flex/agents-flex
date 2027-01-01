@@ -117,6 +117,13 @@ public final class JdbcAgentTurnStore extends JdbcAgentStoreSupport implements A
                 statement.executeUpdate();
                 return saved;
             } catch (SQLException error) {
+                // 首次保存只有这一条 INSERT。PostgreSQL 在语句失败后必须先回滚才能查询冲突版本。
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    error.addSuppressed(rollbackError);
+                    throw error;
+                }
                 String turnId = snapshot.getState().getTurnId();
                 AgentTurnSnapshot actual = load(connection, turnId);
                 if (actual != null) {

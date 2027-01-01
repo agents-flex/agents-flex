@@ -12,13 +12,11 @@ import com.agentsflex.agent.AgentTurnState;
 import com.agentsflex.agent.AgentTurnStatus;
 import com.agentsflex.agent.exception.AgentTurnVersionConflictException;
 import com.agentsflex.core.message.AiMessage;
-import com.mysql.cj.jdbc.MysqlDataSource;
-import org.h2.jdbcx.JdbcDataSource;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.Collections;
@@ -36,37 +34,60 @@ import static org.junit.Assert.*;
  */
 public class JdbcAgentStoresContractTest {
     private JdbcAgentStoreConfig config;
-    private DataSource dataSource;
+    private HikariDataSource dataSource;
     private String tablePrefix;
+    private boolean initialized;
 
     @Before
     public void setUp() {
-        tablePrefix = "test_agent_" + UUID.randomUUID().toString().replace("-", "") + "_";
-        String mysqlUrl = System.getProperty("mysql.test.url");
-        if (mysqlUrl == null) {
-            JdbcDataSource h2 = new JdbcDataSource();
-            h2.setURL("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
-            dataSource = h2;
+        tablePrefix = "af_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12) + "_";
+        String url = System.getProperty("jdbc.test.url");
+        boolean legacyMysql = url == null && System.getProperty("mysql.test.url") != null;
+        if (legacyMysql) url = System.getProperty("mysql.test.url");
+        dataSource = new HikariDataSource();
+        dataSource.setMaximumPoolSize(4);
+        dataSource.setMinimumIdle(1);
+        if (url == null) {
+            dataSource.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
         } else {
-            MysqlDataSource mysql = new MysqlDataSource();
-            mysql.setURL(mysqlUrl);
-            mysql.setUser(System.getProperty("mysql.test.user", "root"));
-            mysql.setPassword(requiredEnv("MYSQL_TEST_PASSWORD"));
-            dataSource = mysql;
+            dataSource.setJdbcUrl(url);
+            dataSource.setUsername(legacyMysql ? System.getProperty("mysql.test.user", "root")
+                : System.getProperty("jdbc.test.user"));
+            dataSource.setPassword(System.getenv(legacyMysql ? "MYSQL_TEST_PASSWORD" : "JDBC_TEST_PASSWORD"));
         }
         config = JdbcAgentStoreConfig.builder(dataSource).tablePrefix(tablePrefix).build();
         config.schema().initialize();
+        initialized = true;
         config.schema().initialize();
     }
 
     @After
     public void tearDown() throws Exception {
-        if (dataSource == null || tablePrefix == null) return;
-        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "compression_states");
-            statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "context_usage_states");
-            statement.execute("DROP TABLE IF EXISTS " + tablePrefix + "turns");
+        if (dataSource == null) return;
+        try (HikariDataSource pool = dataSource) {
+            if (!initialized) return;
+            try (Connection connection = pool.getConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE " + tablePrefix + "compression_states");
+                statement.execute("DROP TABLE " + tablePrefix + "context_usage_states");
+                statement.execute("DROP TABLE " + tablePrefix + "turns");
+            }
         }
+    }
+
+    @Test
+    public void shouldReportVersionConflictAfterDuplicateInsert() {
+        JdbcAgentTurnStore store = config.turnStore();
+        AgentTurnSnapshot saved = store.save(snapshot("duplicate", AgentTurnStatus.READY), -1);
+        store.save(saved, 0);
+        try {
+            store.save(snapshot("duplicate", AgentTurnStatus.COMPLETED), -1);
+            fail("Expected duplicate creation to report a version conflict");
+        } catch (AgentTurnVersionConflictException expected) {
+            assertTrue(expected.getMessage().contains("actualVersion=1"));
+        }
+        AgentTurnSnapshot current = store.load("duplicate");
+        assertEquals(AgentTurnStatus.READY, current.getState().getStatus());
+        assertEquals(2, store.save(current, 1).getState().getVersion());
     }
 
     @Test
@@ -123,6 +144,7 @@ public class JdbcAgentStoresContractTest {
         JdbcAgentStoreConfig custom = JdbcAgentStoreConfig.builder(dataSource).binaryColumnType("BLOB").build();
         assertEquals("BLOB", custom.binaryColumnType(JdbcStoreDialect.MYSQL));
         assertEquals("LONGBLOB", config.binaryColumnType(JdbcStoreDialect.MYSQL));
+        assertEquals("BYTEA", config.binaryColumnType(JdbcStoreDialect.POSTGRESQL));
     }
 
     @Test
@@ -249,11 +271,4 @@ public class JdbcAgentStoresContractTest {
         start.await();
         return store.save(next, current.getVersion());
     }
-
-    private static String requiredEnv(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.isEmpty()) throw new IllegalStateException(name + " is required");
-        return value;
-    }
-
 }

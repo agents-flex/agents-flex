@@ -105,7 +105,7 @@ AgentTurnStore turnStore =
 | `schema().initialize()` | 创建任务、压缩状态和用量状态三张表及其主键 |
 | `turnStore()` | 获得可以配置到 Runner 的 `AgentTurnStore` |
 
-建表时自动选择二进制列类型，显式指定的 `binaryColumnType` 优先。MySQL 新表默认使用 `LONGBLOB`，支持大于 65,535 字节的快照。MySQL 时钟直接返回 Unix 毫秒数，不依赖应用与数据库使用相同的时区。
+建表时自动选择二进制列类型，显式指定的 `binaryColumnType` 优先。PostgreSQL 新表自动使用 `BYTEA`。MySQL 新表默认使用 `LONGBLOB`，支持大于 65,535 字节的快照。MySQL 时钟直接返回 Unix 毫秒数，不依赖应用与数据库使用相同的时区。
 
 `schema().initialize()` 可以重复调用，适合本地开发和测试。生产环境通常应将相同的建表语句纳入 Flyway、
 Liquibase 等数据库迁移流程，避免多个应用实例在启动时同时修改表结构。
@@ -311,11 +311,22 @@ Serializer 时需要保证：
 - 两个执行者同时保存同一版本时，只有一个成功；
 - 取消请求不会被旧 Snapshot 覆盖；
 - 重试时间和取消标记在 CAS 保存后保持一致；
+- 应用重启后，Snapshot 仍能完整读取。
 
-### 真实 MySQL 与 Redis 验证
+### 真实数据库与 Redis 验证
 
-JDBC 模块的普通合约测试默认使用 H2；真实 MySQL 测试单独使用
-`MysqlAgentStoresIntegrationTest`。Redis 合约测试连接真实 Redis，但默认在 Redis 不可用时跳过。
+`JdbcAgentStoresContractTest` 默认使用 H2。提供 `jdbc.test.url` 后，测试会连接指定的数据库，创建并删除随机前缀的三张表。请使用独立的测试库以及有建表和删表权限的账号。驱动依赖仅用于测试，业务应用仍需自行提供驱动。
+
+例如，先通过环境变量 `JDBC_TEST_PASSWORD` 提供数据库密码，再从仓库根目录运行 PostgreSQL 测试。
+
+```bash
+mvn -pl :agents-flex-agent-store-jdbc -am -Pjdbc-pg \
+  -Djdbc.test.url=jdbc:postgresql://127.0.0.1:5432/agents_flex_jdbc_it \
+  -Djdbc.test.user=af_test -Dtest=JdbcAgentStoresContractTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+切换到 MySQL 时，省略 `-Pjdbc-pg` 并替换连接参数。原有的 MySQL 专项测试和 Redis 集成测试也可单独运行。
 在 CI 或发布前，应打开 `required` 开关，让连接失败直接使构建失败：
 
 ```bash
@@ -335,7 +346,6 @@ mvn -pl agents-flex-agent-store/agents-flex-agent-store-redis \
 
 MySQL 数据库需要预先创建，测试只会创建带随机前缀的表并在结束时删除；Redis 测试使用随机 key 前缀，
 不会清理测试实例中的其他 key。不要在生产数据库或生产 Redis 上运行这些测试。
-- 应用重启后，Snapshot 仍能完整读取。
 
 ## 事务边界
 
