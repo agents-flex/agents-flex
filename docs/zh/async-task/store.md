@@ -52,15 +52,31 @@ AsyncTaskStore store = storeConfig.store();
 | MySQL | `LONGBLOB` |
 | Oracle | `BLOB` |
 | PostgreSQL | `BYTEA` |
+| 达梦 DM8 | `BLOB` |
 | H2 | `BLOB` |
 
-Oracle 使用 `NUMBER(19)` 存储版本和毫秒时间戳，使用 `NUMBER(1)` 存储取消标记。
+Oracle 使用 `NUMBER(19)` 存储版本和毫秒时间戳，使用 `NUMBER(1)` 存储取消标记。达梦 DM8 的取消标记使用 `BIT`。
 
 `createIfNotExists()` 不会更改已有列。使用旧版 MySQL 表的应用如需保存超过 65,535 字节的快照，可通过 Flyway、Liquibase 等工具执行以下迁移。自定义表前缀时请替换表名。
 
 ```sql
 ALTER TABLE af_async_tasks MODIFY COLUMN payload LONGBLOB NOT NULL;
 ```
+
+### 在真实数据库上运行 JDBC 测试
+
+应用需要自行提供对应的 JDBC 驱动。项目中的驱动依赖仅供测试使用。测试会创建和删除随机命名的表与索引，请使用独立的测试库，并为测试账号授予相应权限。
+
+在仓库根目录执行以下命令。以达梦为例，先通过环境变量 `JDBC_TEST_PASSWORD` 提供测试账号密码。
+
+```bash
+mvn -pl :agents-flex-async-task-store-jdbc -am -Pjdbc-dm \
+  -Djdbc.test.url=jdbc:dm://127.0.0.1:5236 -Djdbc.test.user=AF_TEST \
+  -Dtest=JdbcAsyncTaskStoreContractTest,ThreeDAsyncTaskRecoveryTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+验证其他数据库时，请替换 URL、用户名和密码。Oracle 使用 `-Pjdbc-oracle`，PostgreSQL 使用 `-Pjdbc-pg`，MySQL 省略 `-Pjdbc-dm`。未提供 JDBC URL 时，测试默认连接 H2。
 
 ## Redis Store
 

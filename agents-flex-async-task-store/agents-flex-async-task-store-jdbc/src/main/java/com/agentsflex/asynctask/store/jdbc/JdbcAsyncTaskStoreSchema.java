@@ -45,14 +45,13 @@ public final class JdbcAsyncTaskStoreSchema {
             // 单表同时保存完整快照和调度投影，生产环境也可由迁移工具预建相同结构。
             boolean oracle = dialect == JdbcAsyncTaskDialect.ORACLE;
             String number = oracle ? "NUMBER(19)" : "BIGINT";
-            String flag = oracle ? "NUMBER(1)" : "BOOLEAN";
             String varchar = oracle ? "VARCHAR2" : "VARCHAR";
             String create = "CREATE TABLE " + (oracle ? "" : "IF NOT EXISTS ") + table
                 + " (task_id " + varchar + "(191) PRIMARY KEY,version " + number + " NOT NULL,"
                 + "status " + varchar + "(32) NOT NULL,priority INTEGER NOT NULL,"
                 + "scheduled_submit_at " + number + " NOT NULL,next_query_at " + number + " NOT NULL,"
                 + "created_at " + number + " NOT NULL,lease_owner " + varchar + "(191),lease_id " + varchar + "(191),"
-                + "lease_until " + number + " NOT NULL,cancellation_requested " + flag + " NOT NULL,"
+                + "lease_until " + number + " NOT NULL,cancellation_requested " + dialect.flagType + " NOT NULL,"
                 + "payload " + config.binaryColumnType(dialect) + " NOT NULL)";
             if (!oracle || !oracleTableExists(connection, table)) {
                 try {

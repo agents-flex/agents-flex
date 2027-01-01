@@ -19,16 +19,19 @@ import java.util.Locale;
 
 /** 根据 JDBC 驱动报告的数据库产品名选择建表类型和服务器时钟。 */
 enum JdbcAsyncTaskDialect {
-    STANDARD("BLOB", "SELECT CURRENT_TIMESTAMP"),
-    MYSQL("LONGBLOB", "SELECT CURRENT_TIMESTAMP(3)"),
-    POSTGRESQL("BYTEA", "SELECT CURRENT_TIMESTAMP"),
-    ORACLE("BLOB", "SELECT CURRENT_TIMESTAMP FROM DUAL");
+    STANDARD("BLOB", "BOOLEAN", "SELECT CURRENT_TIMESTAMP"),
+    MYSQL("LONGBLOB", "BOOLEAN", "SELECT CURRENT_TIMESTAMP(3)"),
+    POSTGRESQL("BYTEA", "BOOLEAN", "SELECT CURRENT_TIMESTAMP"),
+    DAMENG("BLOB", "BIT", "SELECT CURRENT_TIMESTAMP"),
+    ORACLE("BLOB", "NUMBER(1)", "SELECT CURRENT_TIMESTAMP FROM DUAL");
 
     final String binaryType;
+    final String flagType;
     final String timeQuery;
 
-    JdbcAsyncTaskDialect(String binaryType, String timeQuery) {
+    JdbcAsyncTaskDialect(String binaryType, String flagType, String timeQuery) {
         this.binaryType = binaryType;
+        this.flagType = flagType;
         this.timeQuery = timeQuery;
     }
 
@@ -36,6 +39,7 @@ enum JdbcAsyncTaskDialect {
         String name = productName == null ? "" : productName.toLowerCase(Locale.ROOT);
         if (name.contains("mysql")) return MYSQL;
         if (name.contains("postgresql")) return POSTGRESQL;
+        if (name.startsWith("dm dbms") || name.contains("dameng")) return DAMENG;
         if (name.contains("oracle")) return ORACLE;
         return STANDARD;
     }

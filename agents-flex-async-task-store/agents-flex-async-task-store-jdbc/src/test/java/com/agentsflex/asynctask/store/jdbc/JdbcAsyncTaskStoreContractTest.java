@@ -47,6 +47,15 @@ public class JdbcAsyncTaskStoreContractTest {
             JdbcAsyncTaskStore.databaseTimeQuery("H2"));
     }
 
+    @Test
+    public void shouldChooseColumnTypesFromJdbcProductNames() {
+        assertEquals("BIT", JdbcAsyncTaskDialect.from("DM DBMS").flagType);
+        assertEquals("NUMBER(1)", JdbcAsyncTaskDialect.from("Oracle").flagType);
+        assertEquals("BYTEA", JdbcAsyncTaskDialect.from("PostgreSQL").binaryType);
+        assertEquals("LONGBLOB", JdbcAsyncTaskDialect.from("MySQL").binaryType);
+        assertEquals("BLOB", JdbcAsyncTaskDialect.from("H2").binaryType);
+    }
+
     private JdbcAsyncTaskStore store;
     private JdbcTestDatabase database;
 
