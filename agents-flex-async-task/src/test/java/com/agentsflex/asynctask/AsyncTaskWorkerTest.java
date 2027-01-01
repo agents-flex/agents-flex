@@ -23,6 +23,9 @@ import com.agentsflex.asynctask.store.*;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -131,6 +134,55 @@ public class AsyncTaskWorkerTest {
             policy(1, 1)).queryDueTasks(1);
         assertEquals(AsyncTaskStatus.TRACKING_TIMED_OUT, store.load(task.getId()).getStatus());
         assertEquals(0, calls.get());
+    }
+
+    @Test
+    public void shouldSkipQueryCanceledWhileProcessingEarlierTaskInBatch() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        for (int i = 1; i <= 3; i++) {
+            store.create(AsyncTaskTestSupport.task("task-" + i, AsyncTaskStatus.SUBMITTED, i, Long.MAX_VALUE));
+        }
+        List<String> calls = new ArrayList<>();
+        AsyncTaskHandler<String> handler = handler((p, c) -> {
+            calls.add(c.getTaskId());
+            if ("task-1".equals(c.getTaskId())) {
+                assertTrue(store.requestCancellation("task-2"));
+            }
+            return result(AsyncTaskStatus.SUCCEEDED);
+        });
+
+        assertEquals(3, worker(store, handler, policy(1, 3)).queryDueTasks(3));
+        assertEquals(Arrays.asList("task-1", "task-3"), calls);
+        assertEquals(AsyncTaskStatus.SUCCEEDED, store.load("task-1").getStatus());
+        AsyncTask canceled = store.load("task-2");
+        assertEquals(AsyncTaskStatus.CANCELED, canceled.getStatus());
+        assertEquals(0, canceled.getQueryCount());
+        assertNull(canceled.getLeaseId());
+        assertEquals(AsyncTaskStatus.SUCCEEDED, store.load("task-3").getStatus());
+    }
+
+    @Test
+    public void shouldNotQueryOrReleaseAReclaimedTaskInTheSameBatch() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        store.create(AsyncTaskTestSupport.task("first", AsyncTaskStatus.SUBMITTED, 1, Long.MAX_VALUE));
+        store.create(AsyncTaskTestSupport.task("second", AsyncTaskStatus.SUBMITTED, 2, Long.MAX_VALUE));
+        AtomicReference<String> newLease = new AtomicReference<>();
+        AtomicInteger calls = new AtomicInteger();
+        AsyncTaskHandler<String> handler = handler((p, c) -> {
+            if (calls.incrementAndGet() == 1) {
+                AsyncTask second = store.load("second");
+                store.releaseLease("second", "worker", second.getLeaseId());
+                newLease.set(store.claimDueTasks("worker", store.currentTimeMillis(), 10_000, 1).get(0).getLeaseId());
+            }
+            return result(AsyncTaskStatus.SUCCEEDED);
+        });
+
+        assertEquals(2, worker(store, handler, policy(1, 3)).queryDueTasks(2));
+        assertEquals(1, calls.get());
+        assertEquals(AsyncTaskStatus.SUCCEEDED, store.load("first").getStatus());
+        assertNotNull(newLease.get());
+        assertEquals(newLease.get(), store.load("second").getLeaseId());
+        assertEquals(AsyncTaskStatus.SUBMITTED, store.load("second").getStatus());
     }
 
     @Test
