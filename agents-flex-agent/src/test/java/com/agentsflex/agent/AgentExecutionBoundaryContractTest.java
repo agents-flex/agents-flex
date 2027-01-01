@@ -358,6 +358,37 @@ public class AgentExecutionBoundaryContractTest {
         executor.shutdownNow();
     }
 
+    @Test(timeout = 10000)
+    public void shouldNotifyToolStopHandlersOnTimeoutWithoutCancellingTurn() {
+        QueueChatModel model = new QueueChatModel();
+        model.enqueue(prompt -> toolCalls(new ToolCall("slow-1", "slow", "{}")));
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch released = new CountDownLatch(1);
+        Agent agent = Agent.builder("tool-timeout")
+            .chatModel(model)
+            .executionPolicy(AgentExecutionPolicy.builder().toolExecutionTimeoutMillis(10).build())
+            .tool(tool("slow", args -> {
+                AgentToolContext.current().getCancellation().onStop(released::countDown);
+                entered.countDown();
+                await(released);
+                return "released";
+            }))
+            .build();
+        AgentRunner runner = AgentRunner.builder()
+            .options(AgentRunnerOptions.builder().toolExecutor(task -> {
+                AgentRunnerOptions.defaults().getToolExecutor().execute(task);
+                // 等待回调注册完成，再开始计算工具超时。
+                await(entered);
+            }).build()).build();
+
+        AgentTurn turn = runner.run(agent, "slow");
+
+        assertEquals(AgentTurnStatus.FAILED, turn.getStatus());
+        assertTrue(turn.getError().getCause() instanceof TimeoutException);
+        assertFalse(turn.isCancellationRequested());
+        assertEquals(0, released.getCount());
+    }
+
     @Test
     public void shouldAcceptNewConversationMessageAfterStoppedTurnIsTerminal() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
