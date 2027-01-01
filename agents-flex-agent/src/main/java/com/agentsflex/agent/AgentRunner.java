@@ -1410,7 +1410,7 @@ public final class AgentRunner {
             && turn.getConsecutiveRetryCount() < retry.getMaxRetries()) {
             // consecutiveRetryCount + 1 表示当前失败链即将安排的重试序号，用于计算指数退避延迟。
             int retryAttempt = turn.getConsecutiveRetryCount() + 1;
-            long runAt = System.currentTimeMillis() + retry.delayMillis(retryAttempt);
+            long runAt = turnStore.currentTimeMillis() + retry.delayMillis(retryAttempt);
             if (resumeExecutionPoint == AgentTurnExecutionPoint.PROCESS_TOOLS && !turn.getPendingToolCalls().isEmpty()) {
                 ToolCall call = turn.getPendingToolCalls().get(0);
                 recordToolResume(turn, AgentToolCallProcessor.callKey(call), AgentToolResumeType.RETRY,
@@ -1757,8 +1757,8 @@ public final class AgentRunner {
                     && command.getType() != AgentResumeCommandType.RETRY) {
                     throw new IllegalArgumentException("CONTINUE or RETRY command is required");
                 }
-                if (turn.getNextRunnableAt() > System.currentTimeMillis()
-                    && command.getType() == AgentResumeCommandType.RETRY) {
+                if (command.getType() == AgentResumeCommandType.RETRY
+                    && turn.getNextRunnableAt() > turnStore.currentTimeMillis()) {
                     throw new IllegalStateException("retry is not due yet: " + turn.getNextRunnableAt());
                 }
                 // RETRY 遵守 nextRunnableAt；CONTINUE 是显式人工强制继续，可忽略尚未到期的调度时间。
