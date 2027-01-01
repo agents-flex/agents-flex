@@ -17,7 +17,9 @@ package com.agentsflex.asynctask.store.jdbc;
 
 import java.util.Locale;
 
-/** 根据 JDBC 驱动报告的数据库产品名选择建表类型和服务器时钟。 */
+/**
+ * 根据 JDBC 驱动报告的数据库产品名选择建表类型和服务器时钟。
+ */
 enum JdbcAsyncTaskDialect {
     STANDARD("BLOB", "BOOLEAN", "SELECT CURRENT_TIMESTAMP"),
     MYSQL("LONGBLOB", "BOOLEAN", "SELECT CURRENT_TIMESTAMP(3)"),
