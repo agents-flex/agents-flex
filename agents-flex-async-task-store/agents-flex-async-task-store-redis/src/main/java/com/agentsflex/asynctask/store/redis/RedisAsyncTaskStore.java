@@ -103,10 +103,22 @@ public final class RedisAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public List<AsyncTask> claimDueSubmissions(String worker, long now, long lease, int limit, AsyncTaskAdmissionPolicy policy) {
-        validate(worker, lease, limit);
+        return claimSubmissions(worker, now, lease, limit, limit, policy, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextSubmission(String worker, long now, long lease, int batchSize,
+                                         AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        return claimSubmissions(worker, now, lease, 1, batchSize, policy, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimSubmissions(String worker, long now, long lease, int limit, int batchSize,
+                                             AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        validate(worker, lease, batchSize);
         if (policy == null) throw new IllegalArgumentException("admissionPolicy is required");
-        List<AsyncTask> snapshot = all();
-        List<AsyncTask> candidates = due(submitKey(), now, limit * 8);
+        List<AsyncTask> candidates = due(submitKey(), now, batchSize * 8);
+        if (candidates.isEmpty()) return Collections.emptyList();
+        List<AsyncTask> snapshot = policy == AsyncTaskAdmissionPolicy.ALLOW_ALL ? Collections.emptyList() : all();
         // ZSet 负责到期筛选，本地再按业务优先级稳定排序；最终唯一领取仍由 Lua CAS 保证。
         candidates.sort(Comparator.comparingInt(AsyncTask::getPriority).reversed().thenComparingLong(AsyncTask::getScheduledSubmitAt).thenComparingLong(AsyncTask::getCreatedAt));
         List<AsyncTask> out = new ArrayList<>();
@@ -116,6 +128,7 @@ public final class RedisAsyncTaskStore implements AsyncTaskStore {
                 markSubmitUnknown(t, now);
                 continue;
             }
+            if (processed.contains(t.getId())) continue;
             // 已取消或已超时的任务绕过准入，仅用于让 Worker 写入终态，不会创建供应商任务。
             if (requiresTerminalTransition(t, now) || policy.tryAcquire(t.copy(), snapshot, now)) {
                 AsyncTask c = claim(t, worker, now, lease, true, submitKey());
@@ -126,14 +139,7 @@ public final class RedisAsyncTaskStore implements AsyncTaskStore {
     }
 
     private void markSubmitUnknown(AsyncTask task, long now) {
-        AsyncTask unknown = task.copy();
-        unknown.setVersion(task.getVersion() + 1);
-        unknown.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
-        unknown.setLeaseOwner(null);
-        unknown.setLeaseId(null);
-        unknown.setLeaseUntil(0);
-        unknown.setUpdatedAt(now);
-        unknown.setErrorMessage("Submission worker lease expired before the result was persisted");
+        AsyncTask unknown = AsyncTaskStore.expiredSubmission(task, now);
         String script = "local v=redis.call('HGET',KEYS[1],'version'); local s=redis.call('HGET',KEYS[1],'status'); "
             + "local lu=tonumber(redis.call('HGET',KEYS[1],'lease_until') or '0'); "
             + "if not v or tonumber(v)~=tonumber(ARGV[1]) or s~='SUBMITTING' or lu>tonumber(ARGV[2]) then return 0 end; "
@@ -146,10 +152,20 @@ public final class RedisAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public List<AsyncTask> claimDueTasks(String worker, long now, long lease, int limit) {
+        return claimQueries(worker, now, lease, limit, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextQuery(String worker, long now, long lease, Set<String> processed) {
+        return claimQueries(worker, now, lease, 1, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimQueries(String worker, long now, long lease, int limit, Set<String> processed) {
         validate(worker, lease, limit);
         List<AsyncTask> out = new ArrayList<>();
-        for (AsyncTask t : due(queryKey(), now, limit * 4)) {
+        for (AsyncTask t : due(queryKey(), now, limit * 4 + processed.size())) {
             if (out.size() >= limit) break;
+            if (processed.contains(t.getId())) continue;
             AsyncTask c = claim(t, worker, now, lease, false, queryKey());
             if (c != null) out.add(c);
         }

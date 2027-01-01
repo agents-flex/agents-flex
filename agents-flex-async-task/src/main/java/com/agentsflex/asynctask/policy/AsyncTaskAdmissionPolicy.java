@@ -28,6 +28,11 @@ import java.util.Collection;
  */
 public interface AsyncTaskAdmissionPolicy {
     /**
+     * 不限制准入，Store 可跳过全量任务快照的读取。
+     */
+    AsyncTaskAdmissionPolicy ALLOW_ALL = (task, allTasks, now) -> true;
+
+    /**
      * 尝试占用一次准入额度；返回 false 时任务保留在待提交队列。
      *
      * <p>只有返回 {@code true} 才能消耗 QPS 等一次性额度。实现应避免在拒绝租户或账号配额后

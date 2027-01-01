@@ -24,7 +24,8 @@ import com.agentsflex.asynctask.store.AsyncTaskVersionConflictException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -45,7 +46,7 @@ public final class AsyncTaskWorker implements AutoCloseable {
     private final AsyncTaskAdmissionPolicy admissionPolicy;
     private final long leaseMillis;
     private ScheduledExecutorService scheduler;
-    private boolean closed;
+    private volatile boolean closed;
 
     /**
      * 创建不限制后台提交准入的 Worker。
@@ -59,7 +60,7 @@ public final class AsyncTaskWorker implements AutoCloseable {
     public AsyncTaskWorker(String workerId, AsyncTaskStore store,
                            AsyncTaskHandlerRegistry registry, AsyncTaskRetryPolicy retryPolicy,
                            long leaseMillis) {
-        this(workerId, store, registry, retryPolicy, taskAdmissionAllowAll(), leaseMillis);
+        this(workerId, store, registry, retryPolicy, AsyncTaskAdmissionPolicy.ALLOW_ALL, leaseMillis);
     }
 
     /**
@@ -98,10 +99,16 @@ public final class AsyncTaskWorker implements AutoCloseable {
      */
     public int submitDueTasks(int limit) {
         validateRun(limit);
-        List<AsyncTask> claimed = store.claimDueSubmissions(
-            workerId, store.currentTimeMillis(), leaseMillis, limit, admissionPolicy);
-        for (AsyncTask task : claimed) submit(task);
-        return claimed.size();
+        // 等待中的任务不占租约和准入额度。预检失败重新排队后，留到下一轮再试。
+        Set<String> processed = new HashSet<>();
+        while (processed.size() < limit && !closed) {
+            AsyncTask task = store.claimNextSubmission(workerId, store.currentTimeMillis(), leaseMillis,
+                limit, admissionPolicy, processed);
+            if (task == null) break;
+            processed.add(task.getId());
+            submit(task);
+        }
+        return processed.size();
     }
 
     /**
@@ -112,14 +119,18 @@ public final class AsyncTaskWorker implements AutoCloseable {
      */
     public int queryDueTasks(int limit) {
         validateRun(limit);
-        List<AsyncTask> claimed = store.claimDueTasks(
-            workerId, store.currentTimeMillis(), leaseMillis, limit);
-        for (AsyncTask task : claimed) process(task);
-        return claimed.size();
+        Set<String> processed = new HashSet<>();
+        while (processed.size() < limit && !closed) {
+            AsyncTask task = store.claimNextQuery(workerId, store.currentTimeMillis(), leaseMillis, processed);
+            if (task == null) break;
+            processed.add(task.getId());
+            process(task);
+        }
+        return processed.size();
     }
 
     private AsyncTask currentClaim(AsyncTask claimed) {
-        // 批量领取后逐个调用，前一项执行期间后续任务可能已被取消或被其他 Worker 接管。
+        // 领取与调用之间仍可能发生取消或租约变更。
         AsyncTask current = store.load(claimed.getId());
         if (current == null || !sameLease(current, claimed) || current.getStatus() != claimed.getStatus()) return null;
         if (current.getVersion() != claimed.getVersion() && !current.isCancellationRequested()) return null;
@@ -195,7 +206,8 @@ public final class AsyncTaskWorker implements AutoCloseable {
         try {
             // 重新加载是为了合并并发取消/版本变化，并确认租约没有被其他 Worker 接管。
             AsyncTask current = store.load(claimed.getId());
-            if (current == null || !sameLease(current, claimed) || current.getStatus() != AsyncTaskStatus.SUBMITTING) return;
+            if (current == null || !sameLease(current, claimed) || current.getStatus() != AsyncTaskStatus.SUBMITTING)
+                return;
             if (submissionStarted) {
                 current.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
                 current.setErrorMessage(error.getMessage());
@@ -384,10 +396,6 @@ public final class AsyncTaskWorker implements AutoCloseable {
         synchronized (this) {
             if (closed) throw new IllegalStateException("AsyncTaskWorker is closed");
         }
-    }
-
-    private static AsyncTaskAdmissionPolicy taskAdmissionAllowAll() {
-        return (task, allTasks, now) -> true;
     }
 
     private long safeAdd(long value, long delta) {

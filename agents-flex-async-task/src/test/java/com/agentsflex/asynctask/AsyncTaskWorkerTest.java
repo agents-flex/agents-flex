@@ -23,6 +23,7 @@ import com.agentsflex.asynctask.store.*;
 
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -162,7 +163,7 @@ public class AsyncTaskWorkerTest {
     }
 
     @Test
-    public void shouldNotQueryOrReleaseAReclaimedTaskInTheSameBatch() {
+    public void shouldLeaveNextTaskAvailableToAnotherWorkerDuringQuery() {
         InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
         store.create(AsyncTaskTestSupport.task("first", AsyncTaskStatus.SUBMITTED, 1, Long.MAX_VALUE));
         store.create(AsyncTaskTestSupport.task("second", AsyncTaskStatus.SUBMITTED, 2, Long.MAX_VALUE));
@@ -170,19 +171,61 @@ public class AsyncTaskWorkerTest {
         AtomicInteger calls = new AtomicInteger();
         AsyncTaskHandler<String> handler = handler((p, c) -> {
             if (calls.incrementAndGet() == 1) {
-                AsyncTask second = store.load("second");
-                store.releaseLease("second", "worker", second.getLeaseId());
-                newLease.set(store.claimDueTasks("worker", store.currentTimeMillis(), 10_000, 1).get(0).getLeaseId());
+                assertNull(store.load("second").getLeaseId());
+                newLease.set(store.claimDueTasks("other", store.currentTimeMillis(), 10_000, 1).get(0).getLeaseId());
             }
             return result(AsyncTaskStatus.SUCCEEDED);
         });
 
-        assertEquals(2, worker(store, handler, policy(1, 3)).queryDueTasks(2));
+        assertEquals(1, worker(store, handler, policy(1, 3)).queryDueTasks(2));
         assertEquals(1, calls.get());
         assertEquals(AsyncTaskStatus.SUCCEEDED, store.load("first").getStatus());
         assertNotNull(newLease.get());
         assertEquals(newLease.get(), store.load("second").getLeaseId());
         assertEquals(AsyncTaskStatus.SUBMITTED, store.load("second").getStatus());
+    }
+
+    @Test
+    public void shouldNotQueryOrReleaseReplacementLeaseBetweenClaimAndDispatch() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        store.create(AsyncTaskTestSupport.task("task", AsyncTaskStatus.SUBMITTED, 0, Long.MAX_VALUE));
+        AtomicReference<String> replacement = new AtomicReference<>();
+        AsyncTaskStore racing = (AsyncTaskStore) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{AsyncTaskStore.class}, (proxy, method, args) -> {
+                Object result = method.invoke(store, args);
+                if ("claimNextQuery".equals(method.getName()) && result != null) {
+                    store.releaseLease("task", "worker", ((AsyncTask) result).getLeaseId());
+                    replacement.set(store.claimDueTasks("worker", store.currentTimeMillis(), 10_000, 1)
+                        .get(0).getLeaseId());
+                }
+                return result;
+            });
+        AsyncTaskHandler<String> handler = handler((p, c) -> {
+            throw new AssertionError("Lost lease must not dispatch a query");
+        });
+        assertEquals(1, worker(racing, handler, policy(1, 3)).queryDueTasks(1));
+        assertNotNull(replacement.get());
+        assertEquals(replacement.get(), store.load("task").getLeaseId());
+    }
+
+    @Test
+    public void shouldQueryEachTaskOnlyOnceEvenWhenItIsDueAgain() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        store.create(AsyncTaskTestSupport.task("first", AsyncTaskStatus.RUNNING, 1, Long.MAX_VALUE));
+        store.create(AsyncTaskTestSupport.task("second", AsyncTaskStatus.RUNNING, 2, Long.MAX_VALUE));
+        List<String> calls = new ArrayList<>();
+        AsyncTaskHandler<String> handler = handler((p, c) -> {
+            calls.add(c.getTaskId());
+            if ("second".equals(c.getTaskId())) {
+                AsyncTask first = store.load("first");
+                first.setNextQueryAt(0);
+                store.save(first, first.getVersion());
+            }
+            return result(AsyncTaskStatus.RUNNING);
+        });
+        assertEquals(2, worker(store, handler, policy(1, 3)).queryDueTasks(5));
+        assertEquals(Arrays.asList("first", "second"), calls);
+        assertEquals(3, store.load("first").getVersion());
     }
 
     @Test
@@ -238,7 +281,7 @@ public class AsyncTaskWorkerTest {
             now, now + timeoutMillis));
     }
 
-    private AsyncTaskWorker worker(InMemoryAsyncTaskStore store, AsyncTaskHandler<String> handler,
+    private AsyncTaskWorker worker(AsyncTaskStore store, AsyncTaskHandler<String> handler,
                                    AsyncTaskRetryPolicy policy) {
         return new AsyncTaskWorker("worker", store,
             new InMemoryAsyncTaskHandlerRegistry().register(handler), policy, 10_000);

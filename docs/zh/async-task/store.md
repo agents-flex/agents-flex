@@ -86,8 +86,8 @@ storeConfig.close();
 
 Redis 实现使用 Hash、ZSet 和 Lua 完成 CAS、领取、续租、释放和取消。键使用相同 hash tag，支持在 Redis Cluster 同槽执行脚本。
 
-JDBC 和 Redis 在每轮提交领取时最多预取 `batchSize * 8` 个候选，再应用 Java 准入策略；查询领取也使用
-有界预取。这样可以限制单轮读取成本，但被策略拒绝或暂时位于窗口之外的任务要到后续扫描再参与竞争。
+内置 Worker 每次只领取一个任务。JDBC 和 Redis 在每次提交领取时最多预取 `batchSize * 8` 个候选，再应用 Java 准入策略。查询领取也使用有界预取。两种领取都会跳过本轮同一阶段已处理的任务。
+直接调用 Store 的 `claimDueSubmissions` 或 `claimDueTasks` 仍可一次领取多个任务，这些任务从同一时刻开始计时。
 优先级在当前候选集内生效，具体顺序与 Redis 差异参见[优先级队列](./priority-queue)。
 
 ## 序列化器白名单
@@ -129,10 +129,15 @@ Worker 领取任务后获得 `leaseOwner`、`leaseId` 和 `leaseUntil`。`leaseI
 
 当前内置 Worker 不会在单次 Handler 调用期间自动续租，因此 `leaseMillis` 必须覆盖供应商请求与结果保存的最长正常耗时。自行扩展执行器时可以使用 `AsyncTaskStore.renewLease()`，但必须携带当前 `workerId` 和 `leaseId`。`workerId` 在所有运行实例中必须唯一。
 
+租约过期后，内存、JDBC 和 Redis Store 按任务阶段处理。
+
+- 查询任务仍处于 `SUBMITTED` 或 `RUNNING` 时，其他 Worker 可以重新领取。
+- 提交任务仍处于 `SUBMITTING` 时，后续提交扫描会将其转为 `SUBMIT_UNKNOWN` 并清除租约。框架不会自动重新提交。
+
 ::: warning 租约不等于提交幂等
 租约解决的是“哪个 Worker 可以保存结果”，不能证明供应商是否已经收到一次中断的提交请求。Worker 在
 `SUBMITTING` 阶段异常退出时，不应仅因为租约到期就盲目重提。应使用供应商幂等键，并告警和核查长期
-停留在 `SUBMITTING` 的任务。
+停留在 `SUBMITTING` 的任务以及进入 `SUBMIT_UNKNOWN` 的任务。
 :::
 
 ## 数据保留

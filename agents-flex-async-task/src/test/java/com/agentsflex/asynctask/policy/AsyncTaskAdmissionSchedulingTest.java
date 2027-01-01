@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.Assert.*;
 
@@ -189,6 +190,39 @@ public class AsyncTaskAdmissionSchedulingTest {
     }
 
     @Test
+    public void shouldStartEachLeaseOnlyWhenReadyToSubmit() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        for (int i = 1; i <= 3; i++) {
+            AsyncTask task = pending("task-" + i, "p", "a", "t", 0, i);
+            task.setHandlerKey("handler");
+            store.create(task);
+        }
+        // 每次调用耗时 6 秒，整轮超过 10 秒租期。使用可控时钟避免测试依赖实际等待。
+        AtomicLong now = new AtomicLong(store.currentTimeMillis());
+        AsyncTaskStore clocked = (AsyncTaskStore) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{AsyncTaskStore.class}, (proxy, method, args) ->
+                "currentTimeMillis".equals(method.getName()) ? now.get() : method.invoke(store, args));
+        List<String> calls = new ArrayList<>();
+        AsyncTaskHandler<PersistedRequest> handler = behaviorHandler((params, context) -> {
+            calls.add(params.value);
+            if (calls.size() < 3) {
+                AsyncTask next = store.load("task-" + (calls.size() + 1));
+                assertEquals(AsyncTaskStatus.PENDING_SUBMIT, next.getStatus());
+                assertNull(next.getLeaseId());
+            }
+            assertEquals(now.get() + 10_000, store.load(params.value).getLeaseUntil());
+            now.addAndGet(6_000);
+            return submitResult(AsyncTaskStatus.SUBMITTED, new TaskQueryParams("external-" + params.value));
+        });
+        AsyncTaskWorker worker = new AsyncTaskWorker("worker", clocked,
+            new InMemoryAsyncTaskHandlerRegistry().register(handler),
+            new ExponentialAsyncTaskRetryPolicy(1, 1, 10, 1), 10_000);
+        assertEquals(3, worker.submitDueTasks(3));
+        assertEquals(Arrays.asList("task-1", "task-2", "task-3"), calls);
+        assertEquals(AsyncTaskStatus.SUBMITTED, store.load("task-3").getStatus());
+    }
+
+    @Test
     public void shouldSkipSubmissionCanceledWhileProcessingEarlierTaskInBatch() {
         InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
         for (int i = 1; i <= 3; i++) {
@@ -235,13 +269,13 @@ public class AsyncTaskAdmissionSchedulingTest {
         AsyncTaskWorker worker = new AsyncTaskWorker("worker", flaky, registry,
             new ExponentialAsyncTaskRetryPolicy(1, 1, 10, 1), 10_000);
 
-        assertEquals(1, worker.submitDueTasks(1));
+        assertEquals(1, worker.submitDueTasks(5));
         assertEquals(0, submissions.get());
         assertEquals(AsyncTaskStatus.PENDING_SUBMIT, store.load(queued.getId()).getStatus());
         assertEquals(1, worker.submitDueTasks(1));
         assertEquals(1, submissions.get());
         failRead.set(true);
-        assertEquals(1, worker.queryDueTasks(1));
+        assertEquals(1, worker.queryDueTasks(5));
         AsyncTask saved = store.load(queued.getId());
         assertEquals(AsyncTaskStatus.SUBMITTED, saved.getStatus());
         assertEquals(0, saved.getConsecutiveErrors());

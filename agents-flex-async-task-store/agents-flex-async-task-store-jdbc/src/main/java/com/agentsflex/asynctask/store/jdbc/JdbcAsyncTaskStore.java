@@ -32,6 +32,7 @@ import java.util.*;
  * 条件更新防止同一任务重复领取；需要跨 JVM 严格共享 QPS/配额时，应传入基于共享限流系统的策略。</p>
  */
 public final class JdbcAsyncTaskStore implements AsyncTaskStore {
+    private static final String TASK_COLUMNS = "payload,cancellation_requested,version,lease_owner,lease_id,lease_until";
     private final JdbcAsyncTaskStoreConfig config;
     private final String table;
 
@@ -117,16 +118,29 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public List<AsyncTask> claimDueSubmissions(String workerId, long now, long leaseMillis, int limit, AsyncTaskAdmissionPolicy policy) {
-        validateClaim(workerId, leaseMillis, limit);
+        return claimSubmissions(workerId, now, leaseMillis, limit, limit, policy, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextSubmission(String workerId, long now, long leaseMillis, int batchSize,
+                                         AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        return claimSubmissions(workerId, now, leaseMillis, 1, batchSize, policy, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimSubmissions(String workerId, long now, long leaseMillis, int limit, int batchSize,
+                                             AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        validateClaim(workerId, leaseMillis, batchSize);
         if (policy == null) throw new IllegalArgumentException("admissionPolicy is required");
-        markExpiredSubmissionsUnknown(now, limit * 8);
+        markExpiredSubmissionsUnknown(now, batchSize * 8);
         List<AsyncTask> candidates = select("status IN (?) AND scheduled_submit_at<=? AND (lease_owner IS NULL OR lease_until<=?) ORDER BY priority DESC,scheduled_submit_at,created_at",
-            new String[]{AsyncTaskStatus.PENDING_SUBMIT.name()}, now, limit * 8);
+            new String[]{AsyncTaskStatus.PENDING_SUBMIT.name()}, now, batchSize * 8);
+        if (candidates.isEmpty()) return Collections.emptyList();
         // Java Policy 无法通用下推为 SQL；策略判断后仍由 version 条件更新决定最终领取者。
-        List<AsyncTask> snapshot = all();
+        List<AsyncTask> snapshot = policy == AsyncTaskAdmissionPolicy.ALLOW_ALL ? Collections.emptyList() : all();
         List<AsyncTask> result = new ArrayList<>();
         for (AsyncTask task : candidates) {
             if (result.size() >= limit) break;
+            if (processed.contains(task.getId())) continue;
             // 取消和截止时间优先于准入，确保被暂停或限额阻塞的任务仍能由 Worker 收敛到本地终态。
             if (requiresTerminalTransition(task, now) || policy.tryAcquire(task.copy(), snapshot, now)) {
                 AsyncTask claimed = claim(task, workerId, now, leaseMillis, true);
@@ -137,14 +151,14 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
     }
 
     private void markExpiredSubmissionsUnknown(long now, int max) {
-        String query = "SELECT payload FROM " + table
+        String query = "SELECT " + TASK_COLUMNS + " FROM " + table
             + " WHERE status=? AND lease_until<=? ORDER BY lease_until";
         try (Connection c = connection(); PreparedStatement s = c.prepareStatement(query)) {
             s.setString(1, AsyncTaskStatus.SUBMITTING.name());
             s.setLong(2, now);
             s.setMaxRows(max);
             try (ResultSet rows = s.executeQuery()) {
-                while (rows.next()) markSubmitUnknown(deserialize(rows.getBytes(1)), now);
+                while (rows.next()) markSubmitUnknown(readTask(rows), now);
             }
         } catch (SQLException e) {
             throw failure("recover expired async task submissions", e);
@@ -152,14 +166,7 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
     }
 
     private void markSubmitUnknown(AsyncTask task, long now) throws SQLException {
-        AsyncTask unknown = task.copy();
-        unknown.setVersion(task.getVersion() + 1);
-        unknown.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
-        unknown.setLeaseOwner(null);
-        unknown.setLeaseId(null);
-        unknown.setLeaseUntil(0);
-        unknown.setUpdatedAt(now);
-        unknown.setErrorMessage("Submission worker lease expired before the result was persisted");
+        AsyncTask unknown = AsyncTaskStore.expiredSubmission(task, now);
         String update = "UPDATE " + table + " SET version=?,status=?,lease_owner=NULL,lease_id=NULL,lease_until=0,payload=? "
             + "WHERE task_id=? AND version=? AND status=? AND lease_until<=?";
         try (Connection c = connection(); PreparedStatement s = c.prepareStatement(update)) {
@@ -176,12 +183,22 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public List<AsyncTask> claimDueTasks(String workerId, long now, long leaseMillis, int limit) {
+        return claimQueries(workerId, now, leaseMillis, limit, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextQuery(String workerId, long now, long leaseMillis, Set<String> processed) {
+        return claimQueries(workerId, now, leaseMillis, 1, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimQueries(String workerId, long now, long leaseMillis, int limit, Set<String> processed) {
         validateClaim(workerId, leaseMillis, limit);
         List<AsyncTask> candidates = select("status IN (?,?) AND next_query_at<=? AND (lease_owner IS NULL OR lease_until<=?) ORDER BY next_query_at",
-            new String[]{AsyncTaskStatus.SUBMITTED.name(), AsyncTaskStatus.RUNNING.name()}, now, limit * 4);
+            new String[]{AsyncTaskStatus.SUBMITTED.name(), AsyncTaskStatus.RUNNING.name()}, now, limit * 4 + processed.size());
         List<AsyncTask> result = new ArrayList<>();
         for (AsyncTask task : candidates) {
             if (result.size() >= limit) break;
+            if (processed.contains(task.getId())) continue;
             AsyncTask claimed = claim(task, workerId, now, leaseMillis, false);
             if (claimed != null) result.add(claimed);
         }
@@ -264,7 +281,7 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     private List<AsyncTask> select(String where, String[] statuses, long now, int max) {
         List<AsyncTask> values = new ArrayList<>();
-        String sql = "SELECT payload FROM " + table + " WHERE " + where;
+        String sql = "SELECT " + TASK_COLUMNS + " FROM " + table + " WHERE " + where;
         try (Connection c = connection(); PreparedStatement s = c.prepareStatement(sql)) {
             int i = 1;
             for (String status : statuses) s.setString(i++, status);
@@ -272,7 +289,7 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
             s.setLong(i, now);
             s.setMaxRows(max);
             try (ResultSet r = s.executeQuery()) {
-                while (r.next()) values.add(deserialize(r.getBytes(1)));
+                while (r.next()) values.add(readTask(r));
             }
             return values;
         } catch (SQLException e) {
@@ -282,8 +299,8 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
 
     private List<AsyncTask> all() {
         List<AsyncTask> values = new ArrayList<>();
-        try (Connection c = connection(); PreparedStatement s = c.prepareStatement("SELECT payload FROM " + table); ResultSet r = s.executeQuery()) {
-            while (r.next()) values.add(deserialize(r.getBytes(1)));
+        try (Connection c = connection(); PreparedStatement s = c.prepareStatement("SELECT " + TASK_COLUMNS + " FROM " + table); ResultSet r = s.executeQuery()) {
+            while (r.next()) values.add(readTask(r));
             return values;
         } catch (SQLException e) {
             throw failure("load async task snapshot", e);
@@ -295,20 +312,23 @@ public final class JdbcAsyncTaskStore implements AsyncTaskStore {
     }
 
     private AsyncTask load(Connection c, String id) throws SQLException {
-        // 取消和租约可由轻量 SQL 单独更新，因此以投影列覆盖 payload 中可能滞后的对应字段。
-        try (PreparedStatement s = c.prepareStatement("SELECT payload,cancellation_requested,version,lease_owner,lease_id,lease_until FROM " + table + " WHERE task_id=?")) {
+        try (PreparedStatement s = c.prepareStatement("SELECT " + TASK_COLUMNS + " FROM " + table + " WHERE task_id=?")) {
             s.setString(1, id);
             try (ResultSet r = s.executeQuery()) {
-                if (!r.next()) return null;
-                AsyncTask t = deserialize(r.getBytes(1));
-                t.setCancellationRequested(r.getBoolean(2));
-                t.setVersion(r.getLong(3));
-                t.setLeaseOwner(r.getString(4));
-                t.setLeaseId(r.getString(5));
-                t.setLeaseUntil(r.getLong(6));
-                return t;
+                return r.next() ? readTask(r) : null;
             }
         }
+    }
+
+    private AsyncTask readTask(ResultSet r) throws SQLException {
+        // 取消和租约可由轻量 SQL 单独更新，因此以投影列覆盖 payload 中可能滞后的对应字段。
+        AsyncTask t = deserialize(r.getBytes(1));
+        t.setCancellationRequested(r.getBoolean(2));
+        t.setVersion(r.getLong(3));
+        t.setLeaseOwner(r.getString(4));
+        t.setLeaseId(r.getString(5));
+        t.setLeaseUntil(r.getLong(6));
+        return t;
     }
 
     private void bind(PreparedStatement s, AsyncTask t) throws SQLException {

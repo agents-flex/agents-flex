@@ -20,8 +20,10 @@ import com.agentsflex.asynctask.policy.AsyncTaskAdmissionPolicy;
 
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -84,13 +86,26 @@ public final class InMemoryAsyncTaskStore implements AsyncTaskStore {
     @Override
     public List<AsyncTask> claimDueSubmissions(String workerId, long now, long leaseMillis, int limit,
                                                AsyncTaskAdmissionPolicy admissionPolicy) {
+        return claimSubmissions(workerId, now, leaseMillis, limit, admissionPolicy, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextSubmission(String workerId, long now, long leaseMillis, int batchSize,
+                                         AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        return claimSubmissions(workerId, now, leaseMillis, 1, policy, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimSubmissions(String workerId, long now, long leaseMillis, int limit,
+                                             AsyncTaskAdmissionPolicy admissionPolicy, Set<String> processed) {
         validateClaim(workerId, leaseMillis, limit);
         if (admissionPolicy == null) throw new IllegalArgumentException("admissionPolicy is required");
         synchronized (tasks) {
             // 先构造稳定候选集合并排序，避免遍历 ConcurrentHashMap 导致优先级失效。
             List<AsyncTask> due = new ArrayList<>();
             for (AsyncTask task : tasks.values()) {
-                if (task.getStatus() != null && task.getStatus().isPendingSubmission()
+                if (task.getStatus() == AsyncTaskStatus.SUBMITTING && task.getLeaseUntil() <= now) {
+                    tasks.put(task.getId(), AsyncTaskStore.expiredSubmission(task, now));
+                } else if (!processed.contains(task.getId()) && task.getStatus() == AsyncTaskStatus.PENDING_SUBMIT
                     && task.getScheduledSubmitAt() <= now && task.getLeaseUntil() <= now) due.add(task);
             }
             due.sort(Comparator.comparingInt(AsyncTask::getPriority).reversed()
@@ -102,6 +117,7 @@ public final class InMemoryAsyncTaskStore implements AsyncTaskStore {
                 // 准入判断与领取共用同一锁，账号/租户计数不会被本 Store 的并发领取穿透。
                 // 已取消或已超时的任务必须允许 Worker 领取并写入本地终态，不访问供应商，也不消耗准入额度。
                 if (!requiresTerminalTransition(candidate, now)
+                    && admissionPolicy != AsyncTaskAdmissionPolicy.ALLOW_ALL
                     && !admissionPolicy.tryAcquire(candidate.copy(), snapshotValues(), now)) {
                     continue;
                 }
@@ -117,11 +133,20 @@ public final class InMemoryAsyncTaskStore implements AsyncTaskStore {
 
     @Override
     public List<AsyncTask> claimDueTasks(String workerId, long now, long leaseMillis, int limit) {
+        return claimQueries(workerId, now, leaseMillis, limit, Collections.emptySet());
+    }
+
+    @Override
+    public AsyncTask claimNextQuery(String workerId, long now, long leaseMillis, Set<String> processed) {
+        return claimQueries(workerId, now, leaseMillis, 1, processed).stream().findFirst().orElse(null);
+    }
+
+    private List<AsyncTask> claimQueries(String workerId, long now, long leaseMillis, int limit, Set<String> processed) {
         validateClaim(workerId, leaseMillis, limit);
         synchronized (tasks) {
             List<AsyncTask> due = new ArrayList<>();
             for (AsyncTask task : tasks.values()) {
-                if (task.getStatus() != null && task.getStatus().isQueryable()
+                if (!processed.contains(task.getId()) && task.getStatus() != null && task.getStatus().isQueryable()
                     && task.getNextQueryAt() <= now && task.getLeaseUntil() <= now) due.add(task);
             }
             due.sort(Comparator.comparingLong(AsyncTask::getNextQueryAt));

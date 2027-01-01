@@ -27,6 +27,7 @@ import org.junit.Test;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -137,6 +138,35 @@ public class JdbcAsyncTaskStoreContractTest {
         assertEquals(2, claimed.size());
     }
 
+    @Test
+    public void shouldKeepAdmissionWindowAndSkipProcessedTasksWhenClaimingOneAtATime() {
+        for (int i = 0; i < 10; i++) {
+            store.create(submission("s" + i, 0, i));
+        }
+        AsyncTask claimed = store.claimNextSubmission("worker", 100, 50, 2,
+            (candidate, all, now) -> candidate.getScheduledSubmitAt() >= 8, Collections.singleton("s8"));
+        assertEquals("s9", claimed.getId());
+        assertEquals(150, claimed.getLeaseUntil());
+        assertEquals(AsyncTaskStatus.PENDING_SUBMIT, store.load("s0").getStatus());
+
+        store.create(task("q1", AsyncTaskStatus.RUNNING, 1, 0));
+        store.create(task("q2", AsyncTaskStatus.RUNNING, 2, 0));
+        AsyncTask next = store.claimNextQuery("worker", 120, 50, Collections.singleton("q1"));
+        assertEquals("q2", next.getId());
+        assertEquals(170, next.getLeaseUntil());
+        assertNull(store.load("q1").getLeaseId());
+    }
+
+    @Test
+    public void shouldClaimCancellationRecordedAfterCreation() {
+        store.create(submission("cancel", 0, 0));
+        assertTrue(store.requestCancellation("cancel"));
+        List<AsyncTask> claimed = store.claimDueSubmissions("worker", 10, 100, 1,
+            (candidate, all, now) -> false);
+        assertEquals(1, claimed.size());
+        assertTrue(claimed.get(0).isCancellationRequested());
+    }
+
     /**
      * 两个线程同时争抢同一到期任务时，数据库条件更新只允许一个 Worker 成功。
      */
@@ -168,11 +198,13 @@ public class JdbcAsyncTaskStoreContractTest {
         assertEquals(1, store.claimDueSubmissions(
             "dead-worker", 10, 20, 1, (candidate, all, now) -> true).size());
 
+        assertTrue(store.requestCancellation("submit-once"));
         assertTrue(store.claimDueSubmissions(
             "new-worker", 30, 20, 1, (candidate, all, now) -> true).isEmpty());
         AsyncTask recovered = store.load("submit-once");
         assertEquals(AsyncTaskStatus.SUBMIT_UNKNOWN, recovered.getStatus());
         assertNull(recovered.getLeaseOwner());
+        assertTrue(recovered.isCancellationRequested());
     }
 
     /**

@@ -100,6 +100,25 @@ public class InMemoryAsyncTaskStoreContractTest {
     }
 
     @Test
+    public void shouldRecoverExpiredSubmissionWithoutResubmittingOrLosingCancellation() {
+        InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
+        store.create(AsyncTaskTestSupport.task("submit", AsyncTaskStatus.PENDING_SUBMIT, 0, Long.MAX_VALUE));
+        AsyncTaskAdmissionPolicy allow = (task, all, now) -> true;
+        AsyncTask claimed = store.claimDueSubmissions("worker", 10, 20, 1, allow).get(0);
+        assertTrue(store.requestCancellation("submit"));
+        assertTrue(store.claimDueSubmissions("other", 29, 20, 1, allow).isEmpty());
+        assertEquals(AsyncTaskStatus.SUBMITTING, store.load("submit").getStatus());
+        assertTrue(store.claimDueSubmissions("other", 30, 20, 1, allow).isEmpty());
+        AsyncTask recovered = store.load("submit");
+        assertEquals(AsyncTaskStatus.SUBMIT_UNKNOWN, recovered.getStatus());
+        assertTrue(recovered.isCancellationRequested());
+        assertNull(recovered.getLeaseId());
+        assertNull(recovered.getLeaseOwner());
+        assertEquals(0, recovered.getLeaseUntil());
+        assertEquals(claimed.getVersion() + 2, recovered.getVersion());
+    }
+
+    @Test
     public void shouldRejectSaveAfterLeaseExpires() throws Exception {
         InMemoryAsyncTaskStore store = new InMemoryAsyncTaskStore();
         store.create(AsyncTaskTestSupport.task("expired", AsyncTaskStatus.RUNNING, 0, Long.MAX_VALUE));

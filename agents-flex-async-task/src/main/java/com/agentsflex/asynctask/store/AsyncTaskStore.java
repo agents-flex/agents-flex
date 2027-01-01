@@ -20,6 +20,7 @@ import com.agentsflex.asynctask.policy.AsyncTaskAdmissionPolicy;
 
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * 异步任务持久化与多 Worker 协调契约。
@@ -91,6 +92,45 @@ public interface AsyncTaskStore {
      * @return 按 nextQueryAt 升序领取的任务快照
      */
     List<AsyncTask> claimDueTasks(String workerId, long now, long leaseMillis, int limit);
+
+    /**
+     * 为串行 Worker 领取一个待提交任务，跳过本轮已处理的 id。batchSize 仅用于确定候选扫描范围。
+     * 返回 null 表示本轮没有可领取的任务。默认实现兼容只支持批量领取的 Store。
+     */
+    default AsyncTask claimNextSubmission(String workerId, long now, long leaseMillis, int batchSize,
+                                          AsyncTaskAdmissionPolicy policy, Set<String> processed) {
+        List<AsyncTask> claimed = claimDueSubmissions(workerId, now, leaseMillis, 1,
+            (task, all, time) -> !processed.contains(task.getId()) && policy.tryAcquire(task, all, time));
+        return claimed.isEmpty() ? null : claimed.get(0);
+    }
+
+    /**
+     * 领取一个本轮尚未查询的任务。旧 Store 若再次返回同一任务，释放其查询租约并结束本轮。
+     */
+    default AsyncTask claimNextQuery(String workerId, long now, long leaseMillis, Set<String> processed) {
+        List<AsyncTask> claimed = claimDueTasks(workerId, now, leaseMillis, 1);
+        if (claimed.isEmpty()) return null;
+        AsyncTask task = claimed.get(0);
+        if (!processed.contains(task.getId())) return task;
+        releaseLease(task.getId(), workerId, task.getLeaseId());
+        return null;
+    }
+
+    /**
+     * 为过期的 SUBMITTING 任务构造恢复快照。Store 须在锁内或通过版本和租约条件确认过期后写入。
+     * 即使 Worker 已释放租约，也无法据此判断供应商是否收到了请求。
+     */
+    static AsyncTask expiredSubmission(AsyncTask task, long now) {
+        AsyncTask unknown = task.copy();
+        unknown.setVersion(task.getVersion() + 1);
+        unknown.setStatus(AsyncTaskStatus.SUBMIT_UNKNOWN);
+        unknown.setLeaseOwner(null);
+        unknown.setLeaseId(null);
+        unknown.setLeaseUntil(0);
+        unknown.setUpdatedAt(now);
+        unknown.setErrorMessage("Submission worker lease expired before the result was persisted");
+        return unknown;
+    }
 
     /**
      * 仅由当前租约持有者延长租约，版本号不变化。

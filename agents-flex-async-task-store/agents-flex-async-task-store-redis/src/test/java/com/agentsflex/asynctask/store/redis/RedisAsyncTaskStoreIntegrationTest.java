@@ -200,6 +200,25 @@ public class RedisAsyncTaskStoreIntegrationTest {
         assertFalse(store.requestCancellation("missing"));
     }
 
+    @Test
+    public void shouldKeepAdmissionWindowAndSkipProcessedTasksWhenClaimingOneAtATime() {
+        for (int i = 0; i < 10; i++) {
+            store.create(task("s" + i, AsyncTaskStatus.PENDING_SUBMIT, i));
+        }
+        AsyncTask claimed = store.claimNextSubmission("worker", 100, 50, 2,
+            (candidate, all, now) -> candidate.getScheduledSubmitAt() >= 8, Collections.singleton("s8"));
+        assertEquals("s9", claimed.getId());
+        assertEquals(150, claimed.getLeaseUntil());
+        assertEquals(AsyncTaskStatus.PENDING_SUBMIT, store.load("s0").getStatus());
+
+        store.create(task("q1", AsyncTaskStatus.RUNNING, 1));
+        store.create(task("q2", AsyncTaskStatus.RUNNING, 2));
+        AsyncTask next = store.claimNextQuery("worker", 120, 50, Collections.singleton("q1"));
+        assertEquals("q2", next.getId());
+        assertEquals(170, next.getLeaseUntil());
+        assertNull(store.load("q1").getLeaseId());
+    }
+
     /** 无效领取参数应在访问 Redis 前失败。 */
     @Test
     public void shouldValidateClaimArguments() {
