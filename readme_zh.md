@@ -31,7 +31,7 @@ Agents-Flex 是一个面向 Java 生态的轻量级 AI 应用开发框架。它�
 | `agents-flex-agent` | 持久化 Agent Runtime：运行状态、Snapshot、版本 CAS、审批、Middleware 和事件 |
 | `agents-flex-agent-store` | Agent 运行、命令、事件和 Artifact 的 JDBC 与 Redis 持久化实现 |
 | `agents-flex-observability` | OpenTelemetry Span 与 Metric Exporter，支持 JDBC 持久化 |
-| `agents-flex-chat` | 聊天模型适配：OpenAI 兼容接口、Qwen、Ollama、DeepSeek、LiteLLM |
+| `agents-flex-chat` | 聊天模型适配：OpenAI 兼容接口、Qwen、Ollama、DeepSeek、LiteLLM、MartLLM |
 | `agents-flex-embedding` | Embedding 模型适配：OpenAI、Ollama、Qwen |
 | `agents-flex-image` | 图像模型适配：OpenAI、Gemini、阿里云、Gitee、Volcengine |
 | `agents-flex-video` | 异步视频生成与编辑模型适配：阿里云百炼、火山引擎方舟、loopling |
