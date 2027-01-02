@@ -19,7 +19,7 @@
 
 ### 1.2 核心特性
 
-- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline、TinyFish、SearchApi、Olostep、SerpApi 等主流搜索引擎支持
+- **多提供商支持**：内置百度千帆、Bocha、Brave、Tavily、Webz.io、Context.dev、Firecrawl、You.com、Serply、SerpBase、Outcrawl、SpecStream、Keenable、Tapline、TinyFish、SearchApi、Olostep、SerpApi、Automatio 等主流搜索引擎支持
 - **领域过滤**：支持白名单（allowedDomains）和黑名单（blockedDomains）域名过滤
 - **结果格式化**：自动将搜索结果转换为 Markdown 格式，便于 LLM 理解
 - **Builder 模式**：提供流畅的 API 构建方式
@@ -85,6 +85,7 @@ graph TB
     C --> S[SearchApiSearchProvider]
     C --> T[OlostepSearchProvider]
     C --> U[SerpApiSearchProvider]
+    C --> V[AutomatioSearchProvider]
     C --> I[Custom Provider]
 
     B --> J[SearchRequest]
@@ -475,7 +476,23 @@ System.out.println(results);
 
 SerpApi 使用 `google_light` 引擎，只返回一页自然搜索结果，并在本地按 `maxResults` 截取。可调用 `setGl("us")` 和 `setHl("en")` 分别指定国家和语言；未设置时使用 SerpApi 的默认值。`allowedDomains` / `blockedDomains` 会转换为查询中的 `site:` / `-site:` 运算符，返回后再按链接域名过滤。
 
-#### 示例 12：与 ChatModel 集成
+#### 示例 12：使用 Automatio
+
+```java
+import com.agentsflex.websearch.WebSearchTool;
+import com.agentsflex.websearch.automatio.AutomatioSearchProvider;
+
+// 需要 API Key：https://automatio.ai/integrations?tab=api-keys
+AutomatioSearchProvider provider = new AutomatioSearchProvider(System.getenv("AUTOMATIO_API_KEY"));
+
+WebSearchTool searchTool = new WebSearchTool(provider);
+String results = searchTool.webSearch("Java 17 new features", null, null);
+System.out.println(results);
+```
+
+每次搜索返回一页结果（约 10 条），并在本地按 `maxResults` 截取。本地化搜索可调用 `setCountry("de")` 和 `setLanguage("de")`；未设置时不发送。`allowedDomains` / `blockedDomains` 会转换为查询中的 `site:` / `-site:` 运算符，返回后再按链接域名过滤。
+
+#### 示例 13：与 ChatModel 集成
 
 ```java
 WebSearchTool searchTool = new WebSearchTool(
@@ -511,6 +528,7 @@ export TAPLINE_API_KEY="your-tapline-api-key"
 export SEARCHAPI_API_KEY="your-searchapi-api-key"
 export OLOSTEP_API_KEY="your-olostep-api-key"
 export SERPAPI_API_KEY="your-serpapi-api-key"
+export AUTOMATIO_API_KEY="your-automatio-api-key"
 ```
 
 
