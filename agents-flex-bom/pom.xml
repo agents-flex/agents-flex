@@ -220,6 +220,10 @@
         </dependency>
         <dependency>
             <groupId>com.agentsflex</groupId>
+            <artifactId>agents-flex-chat-aiapi-network</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agentsflex</groupId>
             <artifactId>agents-flex-chat-ollama</artifactId>
         </dependency>
         <dependency>

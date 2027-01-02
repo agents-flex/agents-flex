@@ -31,7 +31,7 @@ Agents-Flex 是一套輕量級的 Java AI 應用程式開發框架。你可以�
 | `agents-flex-agent` | 代理程式的執行狀態、快照復原、版本比對及交換（CAS）、審核、中介軟體與事件 |
 | `agents-flex-agent-store` | 透過 JDBC 或 Redis 儲存代理程式的執行紀錄、命令、事件與產出檔案 |
 | `agents-flex-observability` | 將 OpenTelemetry 追蹤區段與指標匯出至 JDBC 資料庫 |
-| `agents-flex-chat` | 串接相容於 OpenAI 的 API、Qwen、Ollama、DeepSeek、LiteLLM 與 llmman |
+| `agents-flex-chat` | 串接相容於 OpenAI 的 API、Qwen、Ollama、DeepSeek、LiteLLM、llmman 與 AI API (aiapi.network) |
 | `agents-flex-embedding` | 串接 OpenAI、Ollama 與 Qwen 的嵌入模型 |
 | `agents-flex-image` | 串接 OpenAI、Gemini、Qwen、阿里雲、Gitee、千帆、SiliconFlow、Stability、騰訊雲與火山引擎的影像模型 |
 | `agents-flex-video` | 透過阿里雲百鍊、火山方舟和 loopling 非同步產生及編輯影片 |
